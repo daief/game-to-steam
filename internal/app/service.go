@@ -673,6 +673,21 @@ func (s *Service) ApplyArtwork(id string, kind model.ArtworkKind, data []byte, o
 }
 
 func (s *Service) FillArtwork(ctx context.Context, id, key string) ([]model.Result, error) {
+	return s.FillArtworkWith(ctx, id, key, s.ApplyArtwork)
+}
+
+// ArtworkSnapshot isolates network workers from subsequent service state changes.
+func (s *Service) ArtworkSnapshot() *Service {
+	worker := *s
+	worker.State = cloneState(s.State)
+	return &worker
+}
+
+// FillArtworkWith lets background downloads serialize writes with foreground jobs.
+func (s *Service) FillArtworkWith(ctx context.Context, id, key string, apply func(string, model.ArtworkKind, []byte, bool) error) ([]model.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	m, ok := s.State.Accounts[s.Profile.AccountID][id]
 	if !ok {
 		return nil, fmt.Errorf("游戏未被管理")
@@ -707,6 +722,9 @@ func (s *Service) FillArtwork(ctx context.Context, id, key string) ([]model.Resu
 	}
 	results := []model.Result{}
 	for _, kind := range model.ArtworkKinds {
+		if err := ctx.Err(); err != nil {
+			return results, err
+		}
 		result := model.Result{Name: m.Game.Name + " / " + kind.Label()}
 		paths, err := steam.ArtFiles(s.Profile.GridDir, m.AppID, kind)
 		if err == nil && len(paths) > 0 {
@@ -727,7 +745,10 @@ func (s *Service) FillArtwork(ctx context.Context, id, key string) ([]model.Resu
 			}
 		}
 		if err == nil {
-			err = s.ApplyArtwork(id, kind, data, true)
+			err = ctx.Err()
+			if err == nil {
+				err = apply(id, kind, data, true)
+			}
 		}
 		if err != nil {
 			result.Failed = true

@@ -80,10 +80,11 @@ func TestEpicSearchKeyboardShortcut(t *testing.T) {
 
 func TestEpicSingleImportDoesNotIncludeOtherSelections(t *testing.T) {
 	a := testApp(t)
+	a.snapshot.EpicAuth.State = "ready"
 	a.snapshot.Shortcuts = []model.Shortcut{{AppID: 8, Name: "Beta", Exe: "other.exe"}}
 	a.selectedGames["one"] = true
 	a.importOne(a.snapshot.Games[1])
-	if !a.importOpen || len(a.imports) != 1 || a.imports[0].Game.ID != "two" {
+	if !a.adoptOpen || len(a.imports) != 1 || a.imports[0].Game.ID != "two" {
 		t.Fatal("single import consumed batch selection", a.imports)
 	}
 }

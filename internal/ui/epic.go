@@ -75,7 +75,7 @@ func (a *app) epicLibraryView(c *nativeui.Context) {
 			}
 			nativeui.Box(c).Grow(1)
 			search := nativeui.TextInput(c.Key("epic-search"), &a.query).Label("搜索游戏").Placeholder("搜索名称或安装目录… Ctrl+F").Width(260).MinWidth(80).Disabled(a.busy)
-			if !a.busy && !a.importOpen && !a.adoptOpen && !a.deleteOpen && !a.epicAuthOpen && !a.epicForgetOpen {
+			if !a.busy && !a.adoptOpen && !a.deleteOpen && !a.epicAuthOpen && !a.epicForgetOpen {
 				if c.Shortcut(nativeui.Ctrl, nativeui.KeyF) {
 					search.Focus()
 				}

@@ -34,6 +34,27 @@ func TestSaveSettingsRejectsRunningSteam(t *testing.T) {
 	}
 }
 
+func TestArtworkSnapshotAndCancellation(t *testing.T) {
+	s, g := fixture(t)
+	if _, err := s.Import(context.Background(), []ImportRequest{{Game: g}}, ""); err != nil {
+		t.Fatal(err)
+	}
+	worker := s.ArtworkSnapshot()
+	delete(s.State.Accounts[s.Profile.AccountID], g.ID)
+	if _, ok := worker.State.Accounts[worker.Profile.AccountID][g.ID]; !ok {
+		t.Fatal("foreground state change mutated artwork snapshot")
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	results, err := worker.FillArtworkWith(ctx, g.ID, "unused", func(string, model.ArtworkKind, []byte, bool) error {
+		t.Fatal("canceled task attempted an artwork write")
+		return nil
+	})
+	if !errors.Is(err, context.Canceled) || len(results) != 0 {
+		t.Fatalf("canceled task returned %v, %v", results, err)
+	}
+}
+
 func fixture(t *testing.T) (*Service, model.Game) {
 	t.Helper()
 	dir := t.TempDir()

@@ -71,6 +71,7 @@ func (a *app) selectShortcut(sc model.Shortcut) {
 
 func (a *app) openShortcutArtwork(sc model.Shortcut) {
 	id := a.shortcutManagedID(sc.AppID)
+	a.cancelImportedArtwork(id)
 	if id != "" && a.detailID != id {
 		a.openDetail(id)
 	} else if id != "" && !a.artLoading && !a.artState().loaded && a.key != "" {
@@ -98,7 +99,7 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 				nativeui.Button(c, "").Label("刷新").Size(30, 30).Padding(6).Disabled(a.busy).OnClick(a.refresh).Children(func() { nativeui.Icon(c, refreshIcon).Size(16, 16) })
 			})
 			search := nativeui.TextInput(c.Key("shortcut-search"), &a.query).Label("搜索游戏").Placeholder("搜索快捷方式… Ctrl+F").WidthPercent(100).Disabled(a.busy)
-			if !a.busy && !a.deleteOpen && !a.importOpen && !a.adoptOpen && !a.epicAuthOpen && !a.epicForgetOpen {
+			if !a.busy && !a.deleteOpen && !a.adoptOpen && !a.epicAuthOpen && !a.epicForgetOpen {
 				if c.Shortcut(nativeui.Ctrl, nativeui.KeyF) {
 					search.Focus()
 				}

@@ -133,21 +133,13 @@ func TestEpicViewOpensSteamEditor(t *testing.T) {
 	assertVisible(t, tt, "保存启动设置", [2]int{980, 600})
 }
 
-func TestImportConfirmationAppliesForceToSelection(t *testing.T) {
+func TestImportStartsDirectlyAndAppliesForceToSelection(t *testing.T) {
 	a := testApp(t)
 	a.snapshot.EpicAuth.State = "ready"
 	a.selectedGames["one"], a.selectedGames["two"] = true, true
 	a.prepareImport()
-	tt := nativeui.NewTester(a.view, 980, 600)
-	if !a.importOpen || a.adoptOpen {
-		t.Fatal("import bypassed confirmation")
-	}
-	assertVisible(t, tt, "确认导入", [2]int{980, 600})
-	if err := tt.Click("确认导入"); err != nil {
-		t.Fatal(err)
-	}
-	if a.importOpen || len(a.imports) != 2 {
-		t.Fatal("confirmation lost requests")
+	if a.adoptOpen || len(a.imports) != 2 || a.importIndex != 2 {
+		t.Fatal("import did not advance directly through selection")
 	}
 	for _, request := range a.imports {
 		if !request.Game.ForceEpic {
@@ -157,7 +149,7 @@ func TestImportConfirmationAppliesForceToSelection(t *testing.T) {
 }
 
 func TestResponsiveDialogs(t *testing.T) {
-	for _, kind := range []string{"auth", "delete", "adopt", "import"} {
+	for _, kind := range []string{"auth", "delete", "adopt"} {
 		t.Run(kind, func(t *testing.T) {
 			a := testApp(t)
 			label := ""
@@ -170,14 +162,10 @@ func TestResponsiveDialogs(t *testing.T) {
 				a.prepareDelete()
 				label = "确认删除"
 			case "adopt":
+				a.snapshot.EpicAuth.State = "ready"
 				a.snapshot.Shortcuts[0].Name = "Alpha"
 				a.importOne(a.snapshot.Games[0])
-				a.importOpen = false
-				a.nextAdoption()
 				label = "确认接管所选条目"
-			case "import":
-				a.importOne(a.snapshot.Games[0])
-				label = "确认导入"
 			}
 			tt := nativeui.NewTester(a.view, 980, 600)
 			assertVisible(t, tt, label, [2]int{980, 600})

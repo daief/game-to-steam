@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 
 	"github.com/egoist/mygo"
 	nativeui "github.com/egoist/mygo/ui"
@@ -18,7 +19,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.3"
+var Version = "0.2.4"
 
 type app struct {
 	epicAuthOpen, epicForgetOpen            bool
@@ -29,7 +30,10 @@ type app struct {
 	page, query, status                     string
 	epicFilter                              string
 	epicQuery, shortcutQuery                string
-	importOpen, resultsOpen                 bool
+	resultsOpen                             bool
+	serviceMu                               sync.Mutex
+	importArtTasks                          map[string]*importArtworkTask
+	importArtDone, importArtTotal           int
 	shortcutID                              uint32
 	shortcutChosen                          bool
 	shortcutTab                             int
@@ -81,7 +85,9 @@ func (a *app) run(title string, job func(context.Context) (func(), error)) {
 	ctx, cancel := context.WithCancel(context.Background())
 	a.cancel = cancel
 	go func() {
+		a.serviceMu.Lock()
 		update, err := job(ctx)
+		a.serviceMu.Unlock()
 		a.win.Update(func() {
 			defer cancel()
 			a.busy = false
@@ -164,6 +170,9 @@ func (a *app) view(c *nativeui.Context) {
 					color = c.Theme().Danger
 				}
 				nativeui.Text(c, a.status).SingleLine().FontSize(11).TextColor(color).Grow(1).MinWidth(0)
+				if len(a.importArtTasks) > 0 {
+					nativeui.Text(c, fmt.Sprintf("补图 %d/%d", a.importArtDone, a.importArtTotal)).FontSize(11).TextColor(c.Theme().TextMuted)
+				}
 				if len(a.results)+len(a.snapshot.Warnings) > 0 {
 					nativeui.Button(c, fmt.Sprintf("操作详情 (%d)", len(a.results)+len(a.snapshot.Warnings))).Height(24).FontSize(11).OnClick(func() { a.resultsOpen = true })
 				}
@@ -179,7 +188,6 @@ func (a *app) view(c *nativeui.Context) {
 		a.epicForgetDialog(c)
 	}
 	a.dialogs(c)
-	a.importDialog(c)
 	nativeui.Modal(c.Key("results"), &a.resultsOpen, func() {
 		nativeui.Text(c, "操作详情").FontSize(18).Bold()
 		nativeui.Scroll(c).Width(min(w-96, 640)).MaxHeight(h - 180).Children(func() {
@@ -263,9 +271,26 @@ func (a *app) nextAdoption() {
 	requests := append([]service.ImportRequest{}, a.imports...)
 	key := a.key
 	a.run("导入游戏（需要 Steam 已退出）", func(ctx context.Context) (func(), error) {
-		results, err := a.svc.Import(ctx, requests, key)
+		results, err := a.svc.Import(ctx, requests, "")
 		snap := a.svc.Refresh()
-		return func() { a.accept(snap); a.results = results; a.selectedGames = map[string]bool{} }, err
+		worker := a.svc.ArtworkSnapshot()
+		var ids []string
+		if err == nil && key != "" {
+			for i, request := range requests {
+				if i < len(results) && results[i].Message == "导入成功" && !results[i].Failed {
+					ids = append(ids, request.Game.ID)
+				}
+			}
+			if len(results) > 0 && results[len(results)-1].Name == "封面" {
+				results = results[:len(results)-1]
+			}
+		}
+		return func() {
+			a.accept(snap)
+			a.results = results
+			a.selectedGames = map[string]bool{}
+			a.fillImportedArtwork(worker, ids, key)
+		}, err
 	})
 }
 func shortcutChoice(s model.Shortcut) string {
@@ -289,7 +314,6 @@ func (a *app) dialogs(c *nativeui.Context) {
 	nativeui.Modal(c.Key("delete-dialog"), &a.deleteOpen, func() {
 		nativeui.Text(c, fmt.Sprintf("删除 %d 个 Steam 快捷方式？", len(a.deleteIDs))).FontSize(20).Bold()
 		nativeui.Text(c, "删除后游戏本体仍然保留。")
-		nativeui.Text(c, "已管理游戏的累计时长将在重新导入时恢复。")
 		nativeui.Scroll(c).Width(dialogWidth(c)).MaxHeight(160).Children(func() {
 			nativeui.Column(c).Gap(4).Children(func() {
 				for _, sc := range a.snapshot.Shortcuts {
@@ -461,6 +485,9 @@ func Run() error {
 				a.status = "请等待当前操作完成后关闭窗口"
 			} else {
 				a.cancelArtwork()
+				for _, task := range a.importArtTasks {
+					task.cancel()
+				}
 			}
 		})
 		if a.svc != nil {

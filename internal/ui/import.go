@@ -1,16 +1,37 @@
 package ui
 
 import (
+	"context"
 	"fmt"
 
-	nativeui "github.com/egoist/mygo/ui"
+	service "game-to-steam/internal/app"
+	"game-to-steam/internal/model"
 )
 
+type importArtworkTask struct {
+	ctx    context.Context
+	cancel context.CancelFunc
+}
+
+func (a *app) cancelImportedArtwork(id string) {
+	if task := a.importArtTasks[id]; task != nil {
+		task.cancel()
+	}
+}
+
 func (a *app) beginImport() {
-	if len(a.imports) == 0 {
+	if a.busy || len(a.imports) == 0 {
 		return
 	}
-	a.importIndex, a.importOpen = 0, true
+	if a.importNeedsLogin() {
+		a.page, a.epicAuthOpen = "设置", true
+		return
+	}
+	for i := range a.imports {
+		a.imports[i].Game.ForceEpic = true
+	}
+	a.importIndex = 0
+	a.nextAdoption()
 }
 
 func (a *app) importNeedsLogin() bool {
@@ -26,34 +47,57 @@ func (a *app) importNeedsLogin() bool {
 	return false
 }
 
-func (a *app) importDialog(c *nativeui.Context) {
-	nativeui.Modal(c.Key("import-dialog"), &a.importOpen, func() {
-		nativeui.Text(c, fmt.Sprintf("导入 %d 款游戏", len(a.imports))).FontSize(20).Bold()
-		nativeui.Scroll(c).Width(dialogWidth(c)).MaxHeight(140).Children(func() {
-			nativeui.Column(c).WidthPercent(100).Gap(6).Children(func() {
-				for _, request := range a.imports {
-					nativeui.Text(c, request.Game.Name).WidthPercent(100)
-				}
-			})
-		})
-		nativeui.Text(c, "不支持云存档同步").FontSize(11).TextColor(c.Theme().TextMuted)
-		needsLogin := a.importNeedsLogin()
-		if needsLogin {
-			nativeui.Text(c, "所选游戏需要登录 Epic").TextColor(c.Theme().Warning)
-			nativeui.Button(c, "前往 Epic 登录").OnClick(func() { a.importOpen = false; a.page = "设置"; a.epicAuthOpen = true })
+func (a *app) fillImportedArtwork(worker *service.Service, ids []string, key string) {
+	if len(ids) == 0 || a.win == nil {
+		return
+	}
+	if len(a.importArtTasks) == 0 {
+		a.importArtDone, a.importArtTotal = 0, 0
+	}
+	if a.importArtTasks == nil {
+		a.importArtTasks = map[string]*importArtworkTask{}
+	}
+	tasks := make([]*importArtworkTask, len(ids))
+	for i, id := range ids {
+		a.cancelImportedArtwork(id)
+		ctx, cancel := context.WithCancel(context.Background())
+		tasks[i] = &importArtworkTask{ctx: ctx, cancel: cancel}
+		a.importArtTasks[id] = tasks[i]
+		a.importArtTotal++
+		if a.page == "Steam 快捷方式" && a.shortcutTab == 1 && a.shortcutManagedID(a.shortcutID) == id {
+			cancel()
 		}
-		nativeui.Row(c).Gap(12).Children(func() {
-			nativeui.Button(c, "取消本次导入").Disabled(a.busy).OnClick(func() { a.importOpen = false; a.imports = nil })
-			nativeui.PrimaryButton(c, "确认导入").Disabled(a.busy || needsLogin).OnClick(func() {
-				if a.busy || a.importNeedsLogin() {
-					return
+	}
+	go func() {
+		for i, id := range ids {
+			task := tasks[i]
+			ctx := task.ctx
+			items, err := worker.FillArtworkWith(ctx, id, key, func(id string, kind model.ArtworkKind, data []byte, onlyMissing bool) error {
+				a.serviceMu.Lock()
+				defer a.serviceMu.Unlock()
+				if err := ctx.Err(); err != nil {
+					return err
 				}
-				for i := range a.imports {
-					a.imports[i].Game.ForceEpic = true
+				entry, ok := a.svc.State.Accounts[a.svc.Profile.AccountID][id]
+				if a.svc.Profile.AccountID != worker.Profile.AccountID || a.svc.Profile.Root != worker.Profile.Root || !ok || entry.AppID != worker.State.Accounts[worker.Profile.AccountID][id].AppID {
+					return fmt.Errorf("快捷方式关联已变化，已停止自动补图")
 				}
-				a.importOpen = false
-				a.nextAdoption()
+				return a.svc.ApplyArtwork(id, kind, data, onlyMissing)
 			})
-		})
-	})
+			if err != nil {
+				items = append(items, model.Result{Name: worker.State.Accounts[worker.Profile.AccountID][id].Game.Name + " / 封面", Message: err.Error(), Failed: true})
+			}
+			a.win.Update(func() {
+				a.importArtDone++
+				if a.importArtTasks[id] == task {
+					delete(a.importArtTasks, id)
+				}
+				if ctx.Err() == nil {
+					a.results = append(a.results, items...)
+					a.loadCurrent()
+				}
+				task.cancel()
+			})
+		}
+	}()
 }

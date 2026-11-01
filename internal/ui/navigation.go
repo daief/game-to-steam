@@ -16,7 +16,7 @@ func (a *app) navigation(c *nativeui.Context) {
 			if a.page == page {
 				fill, color = c.Theme().SurfacePressed, c.Theme().Text
 			}
-			nativeui.Button(c.Key(page), page).WidthPercent(100).Height(36).TextAlign(nativeui.Start).Justify(nativeui.Start).Background(fill).BorderWidth(0).TextColor(color).Disabled(a.busy || a.importOpen || a.adoptOpen || a.deleteOpen || a.epicAuthOpen || a.epicForgetOpen).OnClick(func() {
+			nativeui.Button(c.Key(page), page).WidthPercent(100).Height(36).TextAlign(nativeui.Start).Justify(nativeui.Start).Background(fill).BorderWidth(0).TextColor(color).Disabled(a.busy || a.adoptOpen || a.deleteOpen || a.epicAuthOpen || a.epicForgetOpen).OnClick(func() {
 				a.page = page
 				if page == "Epic 游戏" {
 					a.query = a.epicQuery

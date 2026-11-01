@@ -31,15 +31,31 @@ func TestBusyRejectsOperations(t *testing.T) {
 func TestImportRequiresBridgeLogin(t *testing.T) {
 	a := testApp(t)
 	a.importOne(a.snapshot.Games[0])
-	tt := nativeui.NewTester(a.view, 1100, 780)
 	if !a.importNeedsLogin() {
 		t.Fatal("bridge import did not require login")
 	}
-	if err := tt.Click("前往 Epic 登录"); err != nil {
-		t.Fatal(err)
-	}
-	if a.importOpen || !a.epicAuthOpen || a.page != "设置" {
+	if !a.epicAuthOpen || a.page != "设置" || a.importIndex != 0 || a.adoptOpen {
 		t.Fatal("login action did not open settings")
+	}
+}
+
+func TestOpeningArtworkCancelsOnlyItsAutomaticTask(t *testing.T) {
+	a := testApp(t)
+	a.snapshot.Managed["one"] = model.ManagedGame{Game: a.snapshot.Games[0], AppID: 1}
+	one, cancelOne := context.WithCancel(context.Background())
+	two, cancelTwo := context.WithCancel(context.Background())
+	defer cancelOne()
+	defer cancelTwo()
+	a.importArtTasks = map[string]*importArtworkTask{
+		"one": {ctx: one, cancel: cancelOne},
+		"two": {ctx: two, cancel: cancelTwo},
+	}
+	a.openShortcutArtwork(a.snapshot.Shortcuts[0])
+	if one.Err() != context.Canceled || two.Err() != nil {
+		t.Fatal("manual artwork did not cancel only the selected shortcut")
+	}
+	if a.busy {
+		t.Fatal("background artwork blocked foreground operations")
 	}
 }
 
@@ -132,9 +148,6 @@ func TestAdoptionRequiresConfirmation(t *testing.T) {
 	a.selectedGames["one"] = true
 	tt := nativeui.NewTester(a.view, 1100, 780)
 	if e := tt.Click("导入所选 (1)"); e != nil {
-		t.Fatal(e)
-	}
-	if e := tt.Click("确认导入"); e != nil {
 		t.Fatal(e)
 	}
 	if !a.adoptOpen || a.imports[0].AdoptID != 0 {
