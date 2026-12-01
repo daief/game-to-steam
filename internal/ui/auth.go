@@ -32,7 +32,7 @@ func (a *app) epicAuthDialog(c *nativeui.Context) {
 	nativeui.Modal(c.Key("epic-auth-dialog"), &a.epicAuthOpen, func() {
 		nativeui.Text(c, "登录 Epic 独立认证").FontSize(20).Bold()
 		nativeui.Text(c, "使用拥有游戏的 Epic 账号登录").FontSize(12).Width(dialogWidth(c))
-		nativeui.Button(c, "打开 Epic 登录网页").Disabled(a.busy).OnClick(func() {
+		nativeui.Button(c, "打开 Epic 登录网页").AlignSelf(nativeui.Start).Disabled(a.busy).OnClick(func() {
 			// Only a fixed Epic URL is opened; user tokens never enter a shell command.
 			if err := openEpicLogin(); err != nil {
 				a.status = "Epic 登录失败：" + err.Error()
@@ -43,7 +43,7 @@ func (a *app) epicAuthDialog(c *nativeui.Context) {
 		if strings.HasPrefix(a.status, "Epic 独立认证失败：") || strings.HasPrefix(a.status, "Epic 登录失败：") {
 			nativeui.Text(c, a.status).FontSize(12).Width(dialogWidth(c)).TextColor(c.Theme().Danger)
 		}
-		nativeui.Row(c).Gap(12).Children(func() {
+		nativeui.Row(c).WidthPercent(100).Justify(nativeui.End).Gap(12).Children(func() {
 			nativeui.Button(c, "取消登录").Disabled(a.busy).OnClick(func() { a.epicAuthCode = ""; a.epicAuthOpen = false })
 			nativeui.PrimaryButton(c, "确认 Epic 登录").Disabled(a.busy || strings.TrimSpace(a.epicAuthCode) == "").OnClick(func() {
 				if a.busy || strings.TrimSpace(a.epicAuthCode) == "" {

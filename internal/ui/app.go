@@ -19,7 +19,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.4"
+var Version = "0.2.5"
 
 type app struct {
 	epicAuthOpen, epicForgetOpen            bool
@@ -134,19 +134,25 @@ func (a *app) view(c *nativeui.Context) {
 		a.navigation(c)
 		height := h
 		nativeui.Column(c.Key("workspace")).Grow(1).Height(height).MinWidth(0).MinHeight(0).Children(func() {
-			nativeui.Row(c).WidthPercent(100).Height(40).Shrink(0).Padding(6, 16).Gap(12).AlignItems(nativeui.Center).Background(studioList).Children(func() {
-				nativeui.Text(c, a.page).Bold().Grow(1)
-				if a.steamChecked && a.steamRunning && a.steamStateError == nil {
-					nativeui.Text(c, "Steam 运行时无法保存，请退出后再保存").FontSize(11).TextColor(c.Theme().Warning)
-				}
-				if a.busy {
-					nativeui.Button(c, "取消后续任务").Height(28).OnClick(func() {
-						if a.cancel != nil {
-							a.cancel()
-						}
-					})
-				}
-			})
+			if a.page != "Steam 快捷方式" || a.busy || a.steamChecked && a.steamRunning && a.steamStateError == nil {
+				nativeui.Row(c).WidthPercent(100).Height(44).Shrink(0).Padding(6, 16).Gap(12).AlignItems(nativeui.Center).Children(func() {
+					if a.page == "Steam 快捷方式" {
+						nativeui.Box(c).Grow(1)
+					} else {
+						nativeui.Text(c, a.page).FontSize(21).Bold().Grow(1)
+					}
+					if a.steamChecked && a.steamRunning && a.steamStateError == nil {
+						nativeui.Text(c, "Steam 运行时无法保存，请退出后再保存").FontSize(11).TextColor(c.Theme().Warning)
+					}
+					if a.busy {
+						nativeui.Button(c, "取消后续任务").Height(28).OnClick(func() {
+							if a.cancel != nil {
+								a.cancel()
+							}
+						})
+					}
+				})
+			}
 			body := nativeui.Column(c.Key("body")).WidthPercent(100).Grow(1).MinHeight(0).Gap(10).Padding(12, 16)
 			if a.page == "Steam 快捷方式" {
 				body.Padding(0).Gap(0)
@@ -171,7 +177,12 @@ func (a *app) view(c *nativeui.Context) {
 				}
 				nativeui.Text(c, a.status).SingleLine().FontSize(11).TextColor(color).Grow(1).MinWidth(0)
 				if len(a.importArtTasks) > 0 {
-					nativeui.Text(c, fmt.Sprintf("补图 %d/%d", a.importArtDone, a.importArtTotal)).FontSize(11).TextColor(c.Theme().TextMuted)
+					nativeui.Text(c, fmt.Sprintf("补图 %d / %d", a.importArtDone, a.importArtTotal)).FontSize(11).TextColor(c.Theme().Accent)
+					nativeui.Button(c, "取消后续补图").Height(24).FontSize(11).OnClick(func() {
+						for _, task := range a.importArtTasks {
+							task.cancel()
+						}
+					})
 				}
 				if len(a.results)+len(a.snapshot.Warnings) > 0 {
 					nativeui.Button(c, fmt.Sprintf("操作详情 (%d)", len(a.results)+len(a.snapshot.Warnings))).Height(24).FontSize(11).OnClick(func() { a.resultsOpen = true })
@@ -326,7 +337,7 @@ func (a *app) dialogs(c *nativeui.Context) {
 			})
 		})
 		nativeui.Checkbox(c, &a.deleteImages, "同时清理这些条目的 Steam 自定义图片").Disabled(a.busy)
-		nativeui.Row(c).Gap(12).Children(func() {
+		nativeui.Row(c).WidthPercent(100).Justify(nativeui.End).Gap(12).Children(func() {
 			nativeui.Button(c, "取消删除").Disabled(a.busy).OnClick(func() { a.deleteOpen = false })
 			nativeui.Button(c, "确认删除").TextColor(c.Theme().Danger).Disabled(a.busy).OnClick(func() {
 				if a.busy {
@@ -354,8 +365,9 @@ func (a *app) dialogs(c *nativeui.Context) {
 			choices = append(choices, shortcutChoice(s))
 		}
 		nativeui.Select(c, &a.adoptChoice, choices).Width(dialogWidth(c)).Disabled(a.busy)
-		nativeui.Row(c).Gap(12).Children(func() {
+		nativeui.Row(c).WidthPercent(100).Gap(12).Children(func() {
 			nativeui.Button(c, "取消本次导入").Disabled(a.busy).OnClick(func() { a.adoptOpen = false; a.imports = nil })
+			nativeui.Box(c).Grow(1)
 			nativeui.Button(c, "跳过此游戏").Disabled(a.busy).OnClick(func() {
 				if a.busy {
 					return

@@ -65,6 +65,15 @@ func (a *app) epicLibraryView(c *nativeui.Context) {
 		}
 		visible := a.visibleEpicGames()
 		nativeui.Row(c).WidthPercent(100).Gap(6).AlignItems(nativeui.Center).Children(func() {
+			search := nativeui.TextInput(c.Key("epic-search"), &a.query).Label("搜索游戏").Placeholder("搜索名称或安装目录… Ctrl+F").Width(240).MinWidth(120).Height(34).Background(studioList).Disabled(a.busy)
+			if !a.busy && !a.adoptOpen && !a.deleteOpen && !a.epicAuthOpen && !a.epicForgetOpen {
+				if c.Shortcut(nativeui.Ctrl, nativeui.KeyF) {
+					search.Focus()
+				}
+				if search.Shortcut(0, nativeui.KeyEscape) {
+					a.query = ""
+				}
+			}
 			for i, filter := range []string{"全部", "未导入", "已导入"} {
 				count := []int{len(a.snapshot.Games), len(a.snapshot.Games) - imported, imported}[i]
 				button := nativeui.Button
@@ -74,26 +83,17 @@ func (a *app) epicLibraryView(c *nativeui.Context) {
 				button(c, fmt.Sprintf("%s (%d)", filter, count)).Height(30).Disabled(a.busy).OnClick(func() { a.epicFilter = filter })
 			}
 			nativeui.Box(c).Grow(1)
-			search := nativeui.TextInput(c.Key("epic-search"), &a.query).Label("搜索游戏").Placeholder("搜索名称或安装目录… Ctrl+F").Width(260).MinWidth(80).Disabled(a.busy)
-			if !a.busy && !a.adoptOpen && !a.deleteOpen && !a.epicAuthOpen && !a.epicForgetOpen {
-				if c.Shortcut(nativeui.Ctrl, nativeui.KeyF) {
-					search.Focus()
-				}
-				if search.Shortcut(0, nativeui.KeyEscape) {
-					a.query = ""
-				}
-			}
-			nativeui.Button(c, "刷新").Disabled(a.busy).OnClick(a.refresh)
+			nativeui.Button(c, "刷新").Height(30).Disabled(a.busy).OnClick(a.refresh)
 		})
 		nativeui.Column(c).WidthPercent(100).Grow(1).MinHeight(0).Children(func() {
-			nativeui.Row(c).WidthPercent(100).Height(36).Padding(6, 12).Gap(12).AlignItems(nativeui.Center).Background(railColor).Children(func() {
+			nativeui.Row(c).WidthPercent(100).Height(36).Padding(6, 12).Gap(12).AlignItems(nativeui.Center).Background(t.Surface).Children(func() {
 				all := len(visible) > 0
 				for _, g := range visible {
 					all = all && a.selectedGames[g.ID]
 				}
 				nativeui.Checkbox(c.Key("select-all"), &all, "").Label("选择当前列表").Width(20).Disabled(a.busy || len(visible) == 0).OnChange(func() { a.selectVisibleEpic(all) })
-				nativeui.Text(c, "游戏").Grow(1).FontSize(12).TextColor(t.TextMuted)
-				nativeui.Text(c, "导入状态").Width(76).FontSize(12).TextColor(t.TextMuted)
+				nativeui.Text(c, "游戏 / 安装目录").Grow(1).FontSize(12).TextColor(t.TextMuted)
+				nativeui.Text(c, "状态").Width(76).FontSize(12).TextColor(t.TextMuted)
 				nativeui.Text(c, "操作").Width(72).FontSize(12).TextColor(t.TextMuted)
 			})
 			nativeui.Scroll(c.Key("epic-games")).Label("Epic 游戏列表").WidthPercent(100).Grow(1).MinHeight(0).Children(func() {
@@ -120,10 +120,10 @@ func (a *app) gameRow(c *nativeui.Context, g model.Game) {
 	if a.selectedGames[g.ID] {
 		fill = t.SurfacePressed
 	}
-	nativeui.Row(c.Key(g.ID)).WidthPercent(100).MinHeight(68).Padding(10, 12).Gap(12).AlignItems(nativeui.Center).Background(fill).Border(1, t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
+	nativeui.Row(c.Key(g.ID)).WidthPercent(100).MinHeight(56).Padding(8, 12).Gap(12).AlignItems(nativeui.Center).Background(fill).Border(1, t.Border).BorderWidth(0, 0, 1, 0).Children(func() {
 		selected := a.selectedGames[g.ID]
 		nativeui.Checkbox(c.Key("select"), &selected, "").Label("选择 " + g.Name).Width(20).Disabled(a.busy).OnChange(func() { a.selectedGames[g.ID] = selected })
-		nativeui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
+		nativeui.Column(c).Grow(1).MinWidth(0).Gap(3).Children(func() {
 			nativeui.Text(c, g.Name).Bold().SingleLine().WidthPercent(100)
 			nativeui.Text(c, g.InstallDir).SingleLine().WidthPercent(100).FontSize(11).TextColor(t.TextMuted)
 		})
@@ -145,8 +145,8 @@ func (a *app) gameRow(c *nativeui.Context, g model.Game) {
 }
 
 func (a *app) epicBatchBar(c *nativeui.Context) {
-	nativeui.Row(c.Key("epic-batch-bar")).Label("批量导入操作栏").WidthPercent(100).Padding(8, 0).Gap(12).AlignItems(nativeui.Center).Children(func() {
-		nativeui.Text(c, fmt.Sprintf("已选择 %d 款", a.gameSelectionCount())).Grow(1)
+	nativeui.Row(c.Key("epic-batch-bar")).Label("批量导入操作栏").WidthPercent(100).Padding(8, 0).Gap(12).AlignItems(nativeui.Center).Border(1, c.Theme().Border).BorderWidth(1, 0, 0, 0).Children(func() {
+		nativeui.Text(c, fmt.Sprintf("已选择 %d 款", a.gameSelectionCount())).Grow(1).FontSize(12).TextColor(c.Theme().TextMuted)
 		nativeui.Button(c, "取消选择").Disabled(a.busy).OnClick(func() { a.selectedGames = map[string]bool{} })
 		nativeui.PrimaryButton(c, fmt.Sprintf("导入所选 (%d)", a.gameSelectionCount())).Disabled(a.busy || a.snapshot.Profile.AccountID == "").OnClick(a.prepareImport)
 	})

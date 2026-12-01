@@ -11,6 +11,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+var shortcutIconFill = nativeui.Hex("#30435A")
+
 // Each shortcut keeps its draft when the user switches games or detail tabs.
 // original remains the optimistic-concurrency baseline until a successful save.
 type shortcutEditor struct {
@@ -91,14 +93,14 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 	w, _ := c.Size()
 	listWidth := shortcutListWidth(w)
 	nativeui.Row(c).WidthPercent(100).Grow(1).MinHeight(0).Gap(0).Children(func() {
-		list := nativeui.Column(c.Key("shortcut-list")).Width(listWidth).HeightPercent(100).MinHeight(0).Padding(12).Gap(8).Background(studioList).Border(1, t.Border).BorderWidth(0, 1, 0, 0)
+		list := nativeui.Column(c.Key("shortcut-list")).Width(listWidth).HeightPercent(100).MinHeight(0).Padding(12).Gap(8).Background(t.Surface).Border(1, t.Border).BorderWidth(0, 1, 0, 0)
 		list.Children(func() {
 			nativeui.Row(c).WidthPercent(100).Gap(8).AlignItems(nativeui.Center).Children(func() {
-				nativeui.Text(c, "快捷列表").FontSize(14).Bold().Grow(1)
-				nativeui.Text(c, fmt.Sprintf("%d", len(a.snapshot.Shortcuts))).FontSize(12).TextColor(t.TextMuted)
+				nativeui.Text(c, "Steam 快捷方式").FontSize(14).Bold().Grow(1)
+				nativeui.Text(c, fmt.Sprintf("%d 项", len(a.snapshot.Shortcuts))).FontSize(12).TextColor(t.TextMuted)
 				nativeui.Button(c, "").Label("刷新").Size(30, 30).Padding(6).Disabled(a.busy).OnClick(a.refresh).Children(func() { nativeui.Icon(c, refreshIcon).Size(16, 16) })
 			})
-			search := nativeui.TextInput(c.Key("shortcut-search"), &a.query).Label("搜索游戏").Placeholder("搜索快捷方式… Ctrl+F").WidthPercent(100).Disabled(a.busy)
+			search := nativeui.TextInput(c.Key("shortcut-search"), &a.query).Label("搜索游戏").Placeholder("搜索快捷方式… Ctrl+F").WidthPercent(100).Height(34).Background(studioList).Disabled(a.busy)
 			if !a.busy && !a.deleteOpen && !a.adoptOpen && !a.epicAuthOpen && !a.epicForgetOpen {
 				if c.Shortcut(nativeui.Ctrl, nativeui.KeyF) {
 					search.Focus()
@@ -118,7 +120,7 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 				nativeui.Button(c, "取消选择").FontSize(11).Disabled(a.busy || a.shortcutSelectionCount() == 0).OnClick(func() { a.selectedShortcuts = map[uint32]bool{} })
 			})
 			nativeui.Scroll(c.Key("shortcut-scroll")).Label("快捷方式列表").WidthPercent(100).Grow(1).MinHeight(0).Children(func() {
-				nativeui.Column(c).WidthPercent(100).Gap(8).Children(func() {
+				nativeui.Column(c).WidthPercent(100).Gap(4).Children(func() {
 					n := 0
 					for _, sc := range a.snapshot.Shortcuts {
 						if !a.matches(sc.Name) {
@@ -133,7 +135,7 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 				})
 			})
 			nativeui.Row(c).WidthPercent(100).Padding(8, 0).Gap(8).AlignItems(nativeui.Center).Border(1, t.Border).BorderWidth(1, 0, 0, 0).Children(func() {
-				nativeui.Text(c, fmt.Sprintf("已勾选 %d 项", a.shortcutSelectionCount())).Grow(1).FontSize(11).TextColor(t.TextMuted)
+				nativeui.Text(c, fmt.Sprintf("已选择 %d 项", a.shortcutSelectionCount())).Grow(1).FontSize(11).TextColor(t.TextMuted)
 				nativeui.Button(c, fmt.Sprintf("删除所选 (%d)", a.shortcutSelectionCount())).Height(28).FontSize(11).TextColor(t.Danger).Disabled(a.busy || a.shortcutSelectionCount() == 0).OnClick(a.prepareDelete)
 			})
 		})
@@ -147,7 +149,7 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 				return
 			}
 			nativeui.Row(c).WidthPercent(100).Height(36).Shrink(0).Gap(10).AlignItems(nativeui.Center).Children(func() {
-				nativeui.Text(c, sc.Name).FontSize(20).Bold().SingleLine().Grow(1).MinWidth(0)
+				nativeui.Text(c, sc.Name).FontSize(21).Bold().SingleLine().Shrink(1).MinWidth(0)
 				for i, label := range []string{"启动配置", "封面配置"} {
 					color, border := t.TextMuted, t.Border
 					if a.shortcutTab == i {
@@ -183,24 +185,30 @@ func (a *app) shortcutWorkspace(c *nativeui.Context) {
 
 func (a *app) shortcutListItem(c *nativeui.Context, sc model.Shortcut) {
 	t := c.Theme()
-	border, fill := t.Border, t.Surface
+	fill := t.Surface
 	if a.shortcutChosen && a.shortcutID == sc.AppID {
-		border, fill = t.Accent, t.SurfacePressed
+		fill = t.Selection
 	}
-	nativeui.Column(c.Key(fmt.Sprintf("shortcut-%d", sc.AppID))).Label("游戏卡片 "+sc.Name).WidthPercent(100).Padding(10).Gap(5).Background(fill).Border(2, border).BorderWidth(0, 0, 0, 2).Disabled(a.busy).OnClick(func() { a.selectShortcut(sc) }).Children(func() {
-		nativeui.Row(c).WidthPercent(100).Gap(8).AlignItems(nativeui.Center).Children(func() {
-			selected := a.selectedShortcuts[sc.AppID]
-			nativeui.Checkbox(c.Key("delete-select"), &selected, "").Label("勾选 " + sc.Name).Width(18).Disabled(a.busy).OnChange(func() { a.selectedShortcuts[sc.AppID] = selected })
-			nativeui.Box(c).Width(36).Height(36).Center().Children(func() {
-				if icon := a.shortcutIcons[sc.AppID]; icon != nil {
-					nativeui.Image(c, icon).Size(32, 32).Fit(nativeui.Contain)
-				} else {
-					nativeui.Text(c, string([]rune(sc.Name + "?")[:1])).FontSize(18).TextColor(t.TextMuted)
-				}
-			})
-			nativeui.Button(c, sc.Name).Padding(0).Height(20).Label("查看 " + sc.Name).Grow(1).MinWidth(0).SingleLine().Bold().TextAlign(nativeui.Start).Justify(nativeui.Start).Background(fill).BorderWidth(0).Disabled(a.busy).OnClick(func() { a.selectShortcut(sc) })
+	nativeui.Row(c.Key(fmt.Sprintf("shortcut-%d", sc.AppID))).Label("游戏卡片 "+sc.Name).WidthPercent(100).MinHeight(50).Padding(6, 8).Gap(8).AlignItems(nativeui.Center).Background(fill).Radius(4).Disabled(a.busy).OnClick(func() { a.selectShortcut(sc) }).Children(func() {
+		selected := a.selectedShortcuts[sc.AppID]
+		nativeui.Checkbox(c.Key("delete-select"), &selected, "").Label("勾选 " + sc.Name).Width(18).Disabled(a.busy).OnChange(func() { a.selectedShortcuts[sc.AppID] = selected })
+		nativeui.Box(c).Size(30, 30).Shrink(0).Center().Children(func() {
+			if icon := a.shortcutIcons[sc.AppID]; icon != nil {
+				nativeui.Image(c, icon).Size(30, 30).Fit(nativeui.Contain)
+			} else {
+				nativeui.Box(c).Size(30, 30).Radius(4).Background(shortcutIconFill).Center().Children(func() {
+					nativeui.Text(c, string([]rune(sc.Name + "?")[:1])).FontSize(14).Bold().TextColor(t.Accent)
+				})
+			}
 		})
-		nativeui.Text(c, fmt.Sprintf("AppID: %d", sc.AppID)).FontSize(11).TextColor(t.TextMuted)
+		nativeui.Column(c).Grow(1).MinWidth(0).Children(func() {
+			nativeui.Button(c, sc.Name).Padding(0).Height(20).Label("查看 " + sc.Name).WidthPercent(100).SingleLine().Bold().TextAlign(nativeui.Start).Justify(nativeui.Start).Background(fill).BorderWidth(0).Disabled(a.busy).OnClick(func() { a.selectShortcut(sc) })
+			source := "手动添加 · 只读"
+			if a.shortcutManagedID(sc.AppID) != "" {
+				source = "Epic · 已管理"
+			}
+			nativeui.Text(c, source).FontSize(11).TextColor(t.TextMuted)
+		})
 	})
 }
 

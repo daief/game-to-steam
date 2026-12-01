@@ -263,19 +263,22 @@ func (a *app) artworkCandidates(c *nativeui.Context) {
 			}
 			nativeui.Grid(c).Columns(columns).Gap(10).WidthPercent(100).Children(func() {
 				for _, candidate := range state.artImages {
-					border := c.Theme().Border
+					border, fill := c.Theme().Border, c.Theme().Surface
 					if state.selectedID == candidate.ID {
-						border = c.Theme().Accent
+						border, fill = c.Theme().Accent, c.Theme().Selection
 					}
 					label := fmt.Sprintf("选择 #%d", candidate.ID)
 					if state.selectedID == candidate.ID {
 						label = fmt.Sprintf("已选择 #%d", candidate.ID)
 					}
-					nativeui.ButtonBase(c.Key(strconv.Itoa(candidate.ID))).Label(label).Border(2, border).Radius(4).MinWidth(0).Padding(4).Background(c.Theme().Surface).Disabled(a.busy).OnClick(func() { a.selectCandidate(candidate) }).Children(func() {
+					nativeui.ButtonBase(c.Key(strconv.Itoa(candidate.ID))).Label(label).Border(2, border).Radius(5).MinWidth(0).Padding(4).Background(fill).Disabled(a.busy).OnClick(func() { a.selectCandidate(candidate) }).Children(func() {
 						if thumb := state.thumbs[candidate.ID]; thumb != nil {
 							nativeui.Image(c, thumb).WidthPercent(100).Height(thumbHeight).Fit(nativeui.Contain)
 						} else {
-							nativeui.Text(c, "缩略图不可用").WidthPercent(100).Height(thumbHeight).TextColor(c.Theme().TextMuted).TextAlign(nativeui.Center)
+							nativeui.Column(c).WidthPercent(100).Height(thumbHeight).Center().Gap(6).Children(func() {
+								nativeui.Icon(c, artworkPlaceholderIcon).Size(20, 20).TextColor(c.Theme().TextMuted)
+								nativeui.Text(c, "缩略图不可用").FontSize(11).TextColor(c.Theme().TextMuted)
+							})
 						}
 					})
 				}

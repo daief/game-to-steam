@@ -28,6 +28,8 @@ var midnightTheme = func() *nativeui.Theme {
 
 var railColor = nativeui.Hex("#1D242E")
 
+var artworkPlaceholderIcon = nativeui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="9" cy="9" r="1.4" fill="currentColor"/><path d="m4 17 5-4 4 3 4-5 4 5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>`))
+
 func badge(c *nativeui.Context, label string, color nativeui.Color) {
 	nativeui.Row(c).AlignSelf(nativeui.Center).AlignItems(nativeui.Center).Justify(nativeui.Center).Padding(4, 8).Radius(4).Background(railColor).Children(func() {
 		nativeui.Text(c, label).FontSize(11).TextColor(color)
@@ -41,7 +43,14 @@ func section(c *nativeui.Context, title, description string, content func()) {
 	}
 	panel.Children(func() {
 		nativeui.Row(c).WidthPercent(100).Gap(10).AlignItems(nativeui.Center).Children(func() {
-			nativeui.Icon(c, settingsNavIcon).Width(18).Height(18).TextColor(c.Theme().Accent)
+			icon := settingsNavIcon
+			switch title {
+			case "Epic 认证":
+				icon = epicNavIcon
+			case "SteamGridDB 封面服务":
+				icon = artworkPlaceholderIcon
+			}
+			nativeui.Icon(c, icon).Size(18, 18).TextColor(c.Theme().Accent)
 			nativeui.Text(c, title).FontSize(15).Bold()
 		})
 		if description != "" {
@@ -53,6 +62,6 @@ func section(c *nativeui.Context, title, description string, content func()) {
 
 func dialogWidth(c *nativeui.Context) float32 { w, _ := c.Size(); return min(w-96, 640) }
 
-var refreshIcon = nativeui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-1l2 6M4 12l2 6a7 7 0 0 0 12-1"/></svg>`))
+var refreshIcon = nativeui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16.26 16.26"><g transform="translate(1.13, 1.13)"><path d="M13.5 8C13.49 10.62 11.63 12.87 9.05 13.38C6.48 13.88 3.91 12.49 2.91 10.07C1.92 7.64 2.77 4.85 4.96 3.4C7.14 1.95 10.05 2.24 11.9 4.1M13.6 2.6L13.6 5.8L10.4 5.8" fill="none" stroke="currentColor" stroke-width="1.6"/></g></svg>`))
 
 var helpIcon = nativeui.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .6-1.5 1-1.5 2v.5M12 17h.01" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>`))

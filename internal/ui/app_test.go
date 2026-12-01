@@ -59,6 +59,25 @@ func TestOpeningArtworkCancelsOnlyItsAutomaticTask(t *testing.T) {
 	}
 }
 
+func TestStatusBarCancelsAutomaticArtwork(t *testing.T) {
+	a := testApp(t)
+	one, cancelOne := context.WithCancel(context.Background())
+	two, cancelTwo := context.WithCancel(context.Background())
+	defer cancelOne()
+	defer cancelTwo()
+	a.importArtTasks = map[string]*importArtworkTask{
+		"one": {ctx: one, cancel: cancelOne},
+		"two": {ctx: two, cancel: cancelTwo},
+	}
+	tt := nativeui.NewTester(a.view, 980, 600)
+	if err := tt.Click("取消后续补图"); err != nil {
+		t.Fatal(err)
+	}
+	if one.Err() != context.Canceled || two.Err() != context.Canceled {
+		t.Fatal("automatic artwork tasks were not canceled")
+	}
+}
+
 func TestEpicLoginBusyTransitionPreservesCode(t *testing.T) {
 	a := testApp(t)
 	a.epicAuthOpen = true
