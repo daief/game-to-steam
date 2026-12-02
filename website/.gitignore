@@ -1,0 +1,7 @@
+node_modules/
+.pnpm-store/
+dist/
+*.mp4
+video/*-base.mp4
+video/*-overlay.json
+video/*-preview-*.png

@@ -1,0 +1,61 @@
+name: Deploy website
+
+on:
+  push:
+    branches: [master]
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+      - name: Prepare render dependencies
+        shell: pwsh
+        run: |
+          go mod download
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            choco install ffmpeg --yes --no-progress
+            if ($LASTEXITCODE) { exit $LASTEXITCODE }
+            "$env:ChocolateyInstall\bin" >> $env:GITHUB_PATH
+          }
+      - name: Build website
+        working-directory: website
+        shell: pwsh
+        run: |
+          $encoders = ffmpeg -hide_banner -encoders
+          if ($LASTEXITCODE -or -not ($encoders -match '\blibx264\b')) {
+            throw 'FFmpeg with libx264 is required.'
+          }
+          npm exec --yes --package=pnpm@12.17.0 -- pnpm install --frozen-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          npm exec --yes --package=pnpm@12.17.0 -- pnpm build:release
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: website/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

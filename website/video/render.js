@@ -1,0 +1,45 @@
+import { spawnSync } from 'node:child_process'
+import { copyFileSync, existsSync, mkdtempSync, unlinkSync, rmdirSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const directory = fileURLToPath(new URL('.', import.meta.url))
+const root = resolve(directory, '../..')
+const preview = process.argv.includes('--preview')
+const media = resolve(directory, '../public/media')
+const output = join(media, 'game2steam-overview.mp4')
+
+function run(command, args, env = process.env) {
+  const result = spawnSync(command, args, { cwd: root, env, stdio: 'inherit' })
+  if (result.error) throw result.error
+  if (result.status !== 0) throw new Error(`${command} failed (${result.status ?? result.signal})`)
+}
+
+const temp = mkdtempSync(join(tmpdir(), 'game2steam-video-'))
+const overlay = join(temp, 'overlay.json')
+const base = join(temp, 'source.mp4')
+const encoded = join(temp, 'overview.mp4')
+try {
+  writeFileSync(overlay, JSON.stringify({
+    Replace: { [join(root, 'internal/ui/promo_render_test.go')]: join(directory, 'render.go') },
+  }))
+  run('go', ['test', '-mod=readonly', '-overlay', overlay, '-count=1', '-timeout', '15m', '-v', '-run', '^TestRenderGame2SteamOverview$', './internal/ui'], {
+    ...process.env,
+    GOPROXY: 'off',
+    GOTOOLCHAIN: 'local',
+    G2S_VIDEO_OUTPUT: base,
+    G2S_VIDEO_ASSETS: directory,
+    G2S_VIDEO_PREVIEW: preview ? '1' : '0',
+  })
+  if (!preview) {
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'warning', '-i', base, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', '-n', encoded])
+    copyFileSync(encoded, output)
+    console.log(output)
+  }
+} finally {
+  for (const file of [overlay, base, encoded]) {
+    if (existsSync(file)) unlinkSync(file)
+  }
+  rmdirSync(temp)
+}
