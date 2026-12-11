@@ -50,23 +50,9 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 		u.NewBitmap(load("../public/media/flotsam-portrait.png")),
 		u.NewBitmap(load("../public/media/bloodstained-portrait.png")),
 	}
-	file, err := os.Open("../../docs/images/artwork.png")
-	if err != nil {
-		t.Fatal(err)
-	}
-	reference, err := png.Decode(file)
-	file.Close()
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	covers := make([]*u.Bitmap, 0, 6)
-	for _, top := range []int{210, 528} {
-		for _, left := range []int{121, 523, 925} {
-			crop := image.NewRGBA(image.Rect(0, 0, 190, 285))
-			draw.Draw(crop, crop.Bounds(), reference, image.Pt(left, top), draw.Src)
-			covers = append(covers, u.NewBitmap(crop))
-		}
+	covers := []*u.Bitmap{heroCovers[1]}
+	for i := 1; i <= 5; i++ {
+		covers = append(covers, u.NewBitmap(load(fmt.Sprintf("flotsam-cover-%d.png", i))))
 	}
 
 	a := testApp(t)
@@ -95,13 +81,13 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 				t.Fatal(closeErr)
 			}
 		}
-		a.shortcutIcons[uint32(9001+i)] = u.NewBitmap(icon)
+		a.shortcutIcons[uint32(9002-i)] = u.NewBitmap(icon)
 	}
 	a.snapshot.Profile.Name = "演示账号"
 	a.steamChecked = true
 	a.snapshot.Games = []model.Game{
-		{ID: "bloodstained", Name: "赤痕：夜之仪式", InstallDir: "D:/Epic Games/Bloodstained"},
 		{ID: "flotsam", Name: "浮游世界", InstallDir: "C:/Epic Games/Flotsam"},
+		{ID: "bloodstained", Name: "赤痕：夜之仪式", InstallDir: "D:/Epic Games/Bloodstained"},
 		{ID: "control", Name: "Control Ultimate Edition", InstallDir: "D:/Epic Games/Control"},
 		{ID: "death", Name: "Death Stranding", InstallDir: "D:/Epic Games/DeathStranding"},
 	}
@@ -118,14 +104,14 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 		return [2]float32{80 + r.X + r.W/2, 101 + r.Y + r.H/2}
 	}
 	tt := capture()
-	first := center(tt, "选择 赤痕：夜之仪式")
-	second := center(tt, "选择 浮游世界")
+	first := center(tt, "选择 浮游世界")
+	second := center(tt, "选择 赤痕：夜之仪式")
 	empty := snapshot(tt)
-	if err := tt.Click("选择 赤痕：夜之仪式"); err != nil {
+	if err := tt.Click("选择 浮游世界"); err != nil {
 		t.Fatal(err)
 	}
 	one := snapshot(tt)
-	if err := tt.Click("选择 浮游世界"); err != nil {
+	if err := tt.Click("选择 赤痕：夜之仪式"); err != nil {
 		t.Fatal(err)
 	}
 	two := snapshot(tt)
@@ -144,8 +130,8 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 	a.importArtTasks = nil
 	tt = capture()
 	imported := snapshot(tt)
-	viewButton := center(tt, "查看 赤痕：夜之仪式")
-	if err := tt.Click("查看 赤痕：夜之仪式"); err != nil {
+	viewButton := center(tt, "查看 浮游世界")
+	if err := tt.Click("查看 浮游世界"); err != nil {
 		t.Fatal(err)
 	}
 	if a.page != "Steam 快捷方式" || a.shortcutTab != 0 || a.shortcutID != 9001 {
@@ -154,7 +140,7 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 	tt = capture()
 	launchScreen := snapshot(tt)
 	artTab := center(tt, "封面配置")
-	a.detailID, a.artQuery, a.key = "bloodstained", "Bloodstained", "demo"
+	a.detailID, a.artQuery, a.key = "flotsam", "Flotsam", "demo"
 	state := a.artState()
 	state.loaded = true
 	state.thumbs = map[int]*u.Bitmap{}
@@ -162,12 +148,12 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 		state.artImages = append(state.artImages, artwork.Image{ID: i + 1})
 		state.thumbs[i+1] = cover
 	}
-	a.artCurrent = map[model.ArtworkKind]*u.Bitmap{model.Portrait: covers[2]}
+	a.artCurrent = map[model.ArtworkKind]*u.Bitmap{model.Portrait: covers[0]}
 	a.artStatus = map[model.ArtworkKind]service.ArtworkStatus{model.Portrait: {Paths: []string{"demo-cover.png"}}}
 	if err := tt.Click("封面配置"); err != nil {
 		t.Fatal(err)
 	}
-	if a.shortcutTab != 1 || a.detailID != "bloodstained" {
+	if a.shortcutTab != 1 || a.detailID != "flotsam" {
 		t.Fatal("artwork tab did not open the selected game")
 	}
 	tt = capture()
@@ -233,9 +219,7 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 			f.Sequence(c, 690, 90, func(s render.Frame) {
 				promoHero(c, s, heroCovers, true)
 			})
-			if f.Index == 0 {
-				f.Audio(promoScore())
-			}
+			f.Audio(promoScore())
 		},
 	}
 	if os.Getenv("G2S_VIDEO_PREVIEW") == "1" {
@@ -504,26 +488,34 @@ func promoScore() *render.Sound {
 	}
 	const rate = 48000
 	samples := make([]float32, rate*26)
-	notes := []float64{146.83, 220, 293.66, 369.99, 329.63, 293.66, 220, 196}
-	for beat := 0; beat < 44; beat++ {
-		start := int(float64(beat) * 0.6 * rate)
-		note := notes[beat%len(notes)]
-		for i := 0; i < rate && start+i < len(samples); i++ {
-			at := float64(i) / rate
-			env := math.Min(at*90, 1) * math.Exp(-at*5.1)
-			tone := math.Sin(2*math.Pi*note*at) + .22*math.Sin(4*math.Pi*note*at)
-			samples[start+i] += float32(.09 * env * tone)
-		}
+	chords := [][4]float64{
+		{130.81, 261.63, 329.63, 392},
+		{87.31, 261.63, 349.23, 440},
+		{98, 293.66, 392, 493.88},
+		{130.81, 329.63, 392, 523.25},
 	}
-	for _, seconds := range []float64{4.2, 5.33333, 7.4, 10.66667, 11.83333, 12.8} {
-		start := int(seconds * rate)
-		for i := 0; i < rate/5; i++ {
+	pattern := [...]int{1, 3, 2, 0, 3, 2, 1, 0}
+	for step := 0; step*rate/4 < len(samples); step++ {
+		start := step * rate / 4
+		chord := chords[(step/8)%len(chords)]
+		note := pattern[step%len(pattern)]
+		for i := 0; i < rate/2 && start+i < len(samples); i++ {
 			at := float64(i) / rate
-			samples[start+i] += float32(.075 * math.Min(at*480, 1) * math.Exp(-at*31) * math.Sin(2*math.Pi*880*at))
+			attack := math.Min(at*55, 1)
+			if note != 0 {
+				phase := 2 * math.Pi * chord[note] * at
+				pluck := math.Sin(phase) + .16*math.Sin(2*phase)*math.Exp(-at*10)
+				samples[start+i] += float32(.19 * attack * math.Exp(-at*7) * pluck)
+			}
+			seconds := float64(start+i) / rate
+			if step%2 == 0 && (seconds < 16 || seconds >= 18.8) {
+				bass := math.Sin(2 * math.Pi * chord[0] * at)
+				samples[start+i] += float32(.12 * attack * math.Exp(-at*6) * bass)
+			}
 		}
 	}
 	for i := range samples {
-		fade := math.Min(1, float64(len(samples)-1-i)/float64(rate))
+		fade := math.Min(1, float64(len(samples)-1-i)/(1.5*rate))
 		samples[i] *= float32(fade)
 	}
 	cachedPromoScore = render.SoundOf(rate, 1, samples)
