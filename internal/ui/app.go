@@ -9,6 +9,8 @@ import (
 	"sync"
 
 	"github.com/egoist/mygo"
+	"github.com/egoist/mygo/plugins/updater"
+	nativeupdater "github.com/egoist/mygo/plugins/updater/native"
 	nativeui "github.com/egoist/mygo/ui"
 
 	"game-to-steam/assets"
@@ -19,7 +21,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.5"
+var Version = "0.2.6"
 
 type app struct {
 	epicAuthOpen, epicForgetOpen            bool
@@ -420,6 +422,12 @@ func (a *app) settingsView(c *nativeui.Context) {
 				})
 			})
 			a.networkSettings(c)
+			section(c, "应用更新", "", func() {
+				nativeui.Row(c).WidthPercent(100).Gap(12).AlignItems(nativeui.Center).Children(func() {
+					nativeui.Text(c, "当前版本 "+Version).Grow(1).TextColor(c.Theme().TextMuted)
+					nativeui.Button(c, "检查更新").Height(30).Disabled(a.busy).OnClick(updater.CheckForUpdates)
+				})
+			})
 			nativeui.Row(c).WidthPercent(100).Padding(12, 16).Gap(12).AlignItems(nativeui.Center).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(6).Children(func() {
 				nativeui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 					nativeui.Text(c, "数据与备份").FontSize(12).Bold()
@@ -463,6 +471,7 @@ func Run() error {
 		Version = packagedVersion
 	}
 	mygo.App.SetVersion(Version)
+	mygo.Use(nativeupdater.New(updater.Options{Language: "zh-Hans", Icon: assets.Icon}))
 	a := newApp()
 	dir, err := service.DataDir()
 	if err == nil {

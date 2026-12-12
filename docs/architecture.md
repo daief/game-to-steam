@@ -18,3 +18,9 @@ Game2Steam 是 Windows amd64 桌面应用，使用 Go 和 MyGo。它扫描本机
 - 快捷方式写入保留未知字段及未操作条目。无法解析的文件拒绝覆盖。接管保留原 AppID、启动设置和封面。
 - 删除受管理的 Epic 快捷方式时记录 AppID 和累计时长，重导入时按账号和游戏恢复。可选图片清理只匹配该 AppID 的 Steam 图片。
 - UI 状态通过 `Window.Update` 回到主线程。前台和后台写入共用服务锁。补图请求可取消，写入前再次检查目标账号、管理关联和取消状态。
+
+## 发布与端内更新
+
+首次配置时运行 `go tool mygo keygen -o <仓库外的安全目录>`。将 `mygo-update.pub` 的内容配置为 GitHub Actions 仓库变量 `MYGO_UPDATER_PUBLIC_KEY`，将 `mygo-update.key` 的内容配置为仓库 Secret `MYGO_UPDATER_PRIVATE_KEY`。安全备份私钥，后续版本沿用同一对密钥。
+
+用 `v1.2.3` 形式的标签发布正式版。Windows 发布工作流将安装包和便携 ZIP 上传到该 Release，再上传签名归档和 `update-windows-amd64.json`。客户端从 GitHub 标记为 Latest 的正式版检查更新，验证签名后替换主程序和桥接。首个支持端内更新的版本需手动安装一次。

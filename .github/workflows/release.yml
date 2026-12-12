@@ -48,7 +48,7 @@ jobs:
 
       - name: Read release version
         run: |
-          if ($env:RELEASE_TAG -notmatch '^v?(?<numeric>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?<prerelease>-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$') {
+          if ($env:RELEASE_TAG -cnotmatch '^v(?<numeric>(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?<prerelease>-[0-9A-Za-z]+(?:[.-][0-9A-Za-z]+)*)?$') {
             throw 'Use a version tag such as v1.2.3 or v1.2.3-beta.1.'
           }
           $numeric = $Matches.numeric
@@ -59,22 +59,37 @@ jobs:
           "APP_VERSION=$version" >> $env:GITHUB_ENV
 
       - name: Test
-        run: go test ./...
+        run: go test . ./assets/... ./cmd/... ./internal/...
 
       - name: Check Go code
-        run: go vet ./...
+        run: go vet . ./assets/... ./cmd/... ./internal/...
 
       - name: Check native UI
-        run: go tool mygo vet
+        run: go tool mygo vet internal/ui
 
-      - name: Set package version
+      - name: Configure release package
+        env:
+          MYGO_UPDATER_PUBLIC_KEY: ${{ vars.MYGO_UPDATER_PUBLIC_KEY }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:MYGO_UPDATER_PUBLIC_KEY)) {
+            throw 'Set the MYGO_UPDATER_PUBLIC_KEY repository variable before publishing.'
+          }
           $config = Get-Content -LiteralPath mygo.json -Raw | ConvertFrom-Json
           $config.version = $env:APP_VERSION
+          $config | Add-Member -NotePropertyName updates -NotePropertyValue @{
+            github = $env:GITHUB_REPOSITORY
+            publicKey = $env:MYGO_UPDATER_PUBLIC_KEY.Trim()
+            deltas = 0
+          }
           $config | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath mygo.json -Encoding utf8NoBOM
 
       - name: Build application and NSIS setup with MyGo
+        env:
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
+          if ([string]::IsNullOrWhiteSpace($env:MYGO_UPDATER_PRIVATE_KEY)) {
+            throw 'Set the MYGO_UPDATER_PRIVATE_KEY repository secret before publishing.'
+          }
           go tool mygo build -platform windows/amd64
           if ($LASTEXITCODE -ne 0) { throw 'MyGo packaging failed.' }
           $setup = "build/windows-amd64/game2steam-setup-$env:APP_VERSION-amd64.exe"
@@ -84,6 +99,23 @@ jobs:
           }
           New-Item -ItemType Directory -Path dist -Force | Out-Null
           Copy-Item -LiteralPath $setup -Destination "dist/game2steam-setup-$env:APP_VERSION-amd64.exe"
+
+      - name: Verify signed update package
+        run: |
+          $archive = "game2steam-$env:APP_VERSION-windows-amd64.tar.gz"
+          $stage = 'build/windows-amd64'
+          $manifest = Get-Content -LiteralPath "$stage/update-windows-amd64.json" -Raw | ConvertFrom-Json
+          $url = "https://github.com/${env:GITHUB_REPOSITORY}/releases/download/${env:RELEASE_TAG}/$archive"
+          if ($manifest.version -cne $env:APP_VERSION -or $manifest.url -cne $url -or
+              !$manifest.signature -or $manifest.size -ne (Get-Item -LiteralPath "$stage/$archive").Length) {
+            throw 'The update manifest does not match the release archive.'
+          }
+          $entries = tar -tf "$stage/$archive"
+          if ($LASTEXITCODE -ne 0) { throw 'Cannot read the update archive.' }
+          foreach ($file in @('Game2Steam.exe', 'epic-bridge.exe')) {
+            if ($file -cnotin $entries) { throw "Missing update file: $file" }
+          }
+          Copy-Item -LiteralPath "$stage/$archive","$stage/update-windows-amd64.json" -Destination dist
 
       - name: Create portable archive and checksums
         run: |
@@ -100,3 +132,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload $env:RELEASE_TAG "dist/game2steam-setup-$env:APP_VERSION-amd64.exe" "dist/Game2Steam-$env:APP_VERSION-windows-amd64.zip" dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the Windows release.' }
+          gh release upload $env:RELEASE_TAG "dist/game2steam-$env:APP_VERSION-windows-amd64.tar.gz" --repo $env:GITHUB_REPOSITORY --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Could not upload the signed update archive.' }
+          gh release upload $env:RELEASE_TAG dist/update-windows-amd64.json --repo $env:GITHUB_REPOSITORY --clobber
