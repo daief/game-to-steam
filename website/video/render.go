@@ -6,7 +6,6 @@ import (
 	"image"
 	"image/draw"
 	"image/png"
-	"math"
 	"os"
 	"path/filepath"
 	"testing"
@@ -14,7 +13,6 @@ import (
 	service "game-to-steam/internal/app"
 	"game-to-steam/internal/artwork"
 	"game-to-steam/internal/model"
-	"game-to-steam/internal/system"
 	"github.com/egoist/mygo/plugins/render"
 	u "github.com/egoist/mygo/ui"
 )
@@ -57,32 +55,7 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 
 	a := testApp(t)
 	a.shortcutIcons = map[uint32]*u.Bitmap{}
-	for i, exe := range []string{
-		`C:\Program Files\Epic Games\BloodstainedftBhx\BloodstainedRotN.exe`,
-		`C:\Program Files\Epic Games\Flotsam\Flotsam.exe`,
-	} {
-		iconPath := filepath.Join(assets, fmt.Sprintf("game-icon-%d.png", i))
-		icon := system.FileIcon(iconPath)
-		if icon == nil {
-			icon = system.FileIcon(exe)
-			if icon == nil {
-				t.Fatalf("cannot read game icon: %s", exe)
-			}
-			f, err := os.OpenFile(iconPath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
-			if err != nil {
-				t.Fatal(err)
-			}
-			err = png.Encode(f, icon)
-			closeErr := f.Close()
-			if err != nil {
-				t.Fatal(err)
-			}
-			if closeErr != nil {
-				t.Fatal(closeErr)
-			}
-		}
-		a.shortcutIcons[uint32(9002-i)] = u.NewBitmap(icon)
-	}
+	a.shortcutIcons[9001] = u.NewBitmap(load("game-icon-1.png"))
 	a.snapshot.Profile.Name = "演示账号"
 	a.steamChecked = true
 	a.snapshot.Games = []model.Game{
@@ -105,28 +78,24 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 	}
 	tt := capture()
 	first := center(tt, "选择 浮游世界")
-	second := center(tt, "选择 赤痕：夜之仪式")
+
 	empty := snapshot(tt)
 	if err := tt.Click("选择 浮游世界"); err != nil {
 		t.Fatal(err)
 	}
 	one := snapshot(tt)
-	if err := tt.Click("选择 赤痕：夜之仪式"); err != nil {
-		t.Fatal(err)
-	}
-	two := snapshot(tt)
-	importButton := center(tt, "导入所选 (2)")
+	importButton := center(tt, "导入所选 (1)")
 
 	a.selectedGames = map[string]bool{}
-	for i, g := range a.snapshot.Games[:2] {
+	for i, g := range a.snapshot.Games[:1] {
 		id := uint32(9001 + i)
 		a.snapshot.Managed[g.ID] = model.ManagedGame{Game: g, AppID: id}
 		a.snapshot.Shortcuts = append(a.snapshot.Shortcuts, model.Shortcut{AppID: id, Name: g.Name})
 		a.importArtTasks = map[string]*importArtworkTask{g.ID: {}}
 	}
-	a.status = "已导入 2 款游戏"
-	a.importArtTotal = 2
-	a.importArtDone = 2
+	a.status = "已导入 1 款游戏"
+	a.importArtTotal = 1
+	a.importArtDone = 1
 	a.importArtTasks = nil
 	tt = capture()
 	imported := snapshot(tt)
@@ -169,7 +138,7 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 	saved := snapshot(capture())
 
 	composition := render.Composition{
-		Width: 1920, Height: 1080, Scale: 1.5, FPS: promoFPS, Frames: 780,
+		Width: 1920, Height: 1080, Scale: 1.5, FPS: promoFPS, Frames: 600,
 		Dark: true, Background: u.Hex("#101722"),
 		View: func(c *u.Context, f render.Frame) {
 			c.SetTheme(midnightTheme)
@@ -177,18 +146,16 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 				promoHero(c, s, heroCovers, false)
 			})
 			f.Sequence(c, 90, 140, func(s render.Frame) {
-				screen, heading := empty, "批量导入 Epic 游戏"
+				screen, heading := empty, "选择已安装的 Epic 游戏"
 				switch {
 				case s.Index >= 96:
 					screen, heading = imported, "导入完成，自动补齐封面"
-				case s.Index >= 48:
-					screen = two
 				case s.Index >= 24:
 					screen = one
 				}
 				promoScreen(c, s, "01 / 导入", heading, screen)
-				points := [][2]float32{{195, 180}, first, second, importButton}
-				promoPointer(c, s, points, []int{0, 24, 48, 96}, 110)
+				points := [][2]float32{{195, 180}, first, importButton}
+				promoPointer(c, s, points, []int{0, 24, 96}, 110)
 			})
 			f.Sequence(c, 230, 84, func(s render.Frame) {
 				screen, heading := imported, "查看已导入游戏"
@@ -213,17 +180,17 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 				promoScreen(c, s, "02 / 封面", heading, screen)
 				promoPointer(c, s, [][2]float32{artTab, coverButton, saveButton}, []int{0, 36, 72}, 90)
 			})
-			f.Sequence(c, 414, 276, func(s render.Frame) {
+			f.Sequence(c, 414, 96, func(s render.Frame) {
 				promoSteam(c, s, steamHeader)
 			})
-			f.Sequence(c, 690, 90, func(s render.Frame) {
+			f.Sequence(c, 510, 90, func(s render.Frame) {
 				promoHero(c, s, heroCovers, true)
 			})
-			f.Audio(promoScore())
+
 		},
 	}
 	if os.Getenv("G2S_VIDEO_PREVIEW") == "1" {
-		for _, frame := range []int{45, 200, 270, 310, 370, 470, 495, 525, 560, 590, 735} {
+		for _, frame := range []int{45, 200, 270, 310, 370, 470, 495, 555} {
 			img, err := render.Still(composition, frame, render.Options{Renderer: render.CPU})
 			if err != nil {
 				t.Fatal(err)
@@ -261,11 +228,7 @@ func TestRenderGame2SteamOverview(t *testing.T) {
 // shortcut: only the launch states needed by this product video are drawn; use screen recordings for a live walkthrough.
 func promoSteam(c *u.Context, f render.Frame, header *u.Bitmap) {
 	u.Box(c).Fill().Background(u.Hex("#0D1826"))
-	heading := "在 Steam 库里，找到浮游世界"
-	if f.Index >= 150 {
-		heading = "无需启动 Epic，直接进入游戏"
-	}
-	promoHeading(c, f, "03 / Steam", heading, 150)
+	promoHeading(c, f, "03 / Steam", "从 Steam 启动，无需打开 Epic 客户端")
 	u.Text(c, "流程演示").Absolute().Right(80).Top(48).FontSize(14).TextColor(u.Hex("#A7BDD1"))
 	u.Box(c).Absolute().Left(80).Top(100).Size(1120, 600).Radius(10).Clip().Background(u.Hex("#242A32")).Children(func() {
 		u.Box(c).Absolute().Left(0).Top(0).Size(1120, 62).Background(u.Hex("#171D25"))
@@ -281,7 +244,7 @@ func promoSteam(c *u.Context, f render.Frame, header *u.Bitmap) {
 			y := float32(215 + i*34)
 			if i == 1 {
 				u.Box(c).Absolute().Left(0).Top(y-4).Size(225, 32).Background(u.Hex("#3D506A"))
-				if f.Index >= 150 {
+				if f.Index >= 60 {
 					name += " · 正在运行"
 				}
 			}
@@ -293,21 +256,18 @@ func promoSteam(c *u.Context, f render.Frame, header *u.Bitmap) {
 		})
 		u.Box(c).Absolute().Left(225).Top(319).Size(895, 281).LinearGradient(u.LinearGradient{Angle: 90, Stops: []u.GradientStop{{Color: u.Hex("#2F4553"), At: 0}, {Color: u.Hex("#202730"), At: 1}}})
 		button, color := "▶  开始游戏", u.Hex("#2FBE36")
-		if f.Index >= 150 {
+		if f.Index >= 60 {
 			button, color = "■  停止", u.Hex("#2685DF")
-		}
-		if f.Index >= 150 {
-			button = "■  停止"
 		}
 		u.Box(c).Absolute().Left(245).Top(333).Size(175, 48).Radius(3).Background(color).Center().Children(func() {
 			u.Text(c, button).FontSize(23).TextColor(u.Hex("#FFFFFF"))
 		})
 		status := "最后运行日期         游戏时间"
-		if f.Index >= 150 {
+		if f.Index >= 60 {
 			status = "正在运行         Steam 游戏会话已开始"
 		}
 		u.Text(c, status).Absolute().Left(440).Top(342).FontSize(15).TextColor(u.Hex("#A3B6C4"))
-		if f.Index < 150 {
+		if f.Index < 60 {
 			u.Box(c).Absolute().Left(245).Top(415).Size(570, 120).Border(1, u.Hex("#52606C")).Padding(24).Children(func() {
 				u.Text(c, "浮游世界").FontSize(21).Bold().TextColor(u.Hex("#DDE7EF"))
 				u.Text(c, "非 Steam 游戏").FontSize(14).TextColor(u.Hex("#96A5B3"))
@@ -322,62 +282,6 @@ func promoSteam(c *u.Context, f render.Frame, header *u.Bitmap) {
 		u.Box(c).Absolute().Left(845).Top(445).Size(250, 90).Radius(3).Background(u.Hex("#2B3641"))
 	})
 	promoPointer(c, f, [][2]float32{{340, 430}, {160, 350}, {410, 455}}, []int{0, 20, 60}, 74)
-	if f.Index >= 150 {
-		rise := float32(f.Interpolate([]float64{150, 162}, []float64{12, 0}, render.Interpolation{Easing: u.EaseOut}))
-		u.Box(c).Absolute().Left(470).Top(220+rise).Size(680, 412).Radius(8).Clip().Border(1, u.Hex("#80949E")).Shadow(0, 18, 48, 0, u.RGBA(0, 0, 0, .6)).Background(u.Hex("#173D4B")).Children(func() {
-			u.Box(c).Absolute().Left(0).Top(0).Size(680, 30).Background(u.Hex("#E3EEF2"))
-			u.Text(c, "浮游世界 / Flotsam").Absolute().Left(12).Top(6).FontSize(13).Bold().TextColor(u.Hex("#233D49"))
-			u.Text(c, "—     □     ×").Absolute().Right(12).Top(5).FontSize(14).TextColor(u.Hex("#233D49"))
-			u.Box(c).Absolute().Left(0).Top(30).Size(680, 382).Clip().Children(func() {
-				u.Box(c).Fill().LinearGradient(u.LinearGradient{Angle: 90, Stops: []u.GradientStop{{Color: u.Hex("#11C9E2"), At: 0}, {Color: u.Hex("#55DCE4"), At: .72}, {Color: u.Hex("#0EACC9"), At: 1}}})
-				for i, x := range []float32{-35, 110, 490, 615} {
-					drift := float32(math.Sin(f.Seconds()*.5+float64(i))) * 5
-					u.Box(c).Absolute().Left(x+drift).Top(float32(157+i%2*36)).Size(130, 24).Radius(16).Background(u.RGBA(232, 251, 245, .75))
-					u.Box(c).Absolute().Left(x+25+drift).Top(float32(140+i%2*36)).Size(68, 42).Radius(30).Background(u.RGBA(232, 251, 245, .75))
-				}
-				u.Box(c).Absolute().Left(0).Top(273).Size(680, 109).LinearGradient(u.LinearGradient{Angle: 90, Stops: []u.GradientStop{{Color: u.Hex("#51D6DC"), At: 0}, {Color: u.Hex("#16ACC9"), At: 1}}})
-				for i := 0; i < 12; i++ {
-					x := float32(i*63-20) + float32(math.Sin(f.Seconds()+float64(i)))*8
-					u.Box(c).Absolute().Left(x).Top(float32(285+i%4*22)).Size(85, 2).Radius(1).Background(u.RGBA(212, 251, 244, .4))
-				}
-				u.Box(c).Absolute().Left(218).Top(65).Size(244, 74).Radius(20).Rotate(-2).Border(4, u.Hex("#91BBCB")).Background(u.Hex("#F8FCF7")).Center().Children(func() {
-					u.Text(c, "FLOTSAM").FontSize(45).Bold().TextColor(u.Hex("#E65337"))
-				})
-				u.Box(c).Absolute().Left(267).Top(157).Size(146, 202).Radius(9).Border(4, u.Hex("#42445F")).Background(u.Hex("#E5F1E8")).Shadow(0, 4, 0, 0, u.RGBA(37, 63, 78, .35)).Children(func() {
-					for i, label := range []string{"继续", "载入", "新游戏", "教程", "设置", "更新记录", "退出"} {
-						fill := u.Hex("#79DEB2")
-						if i < 2 {
-							fill = u.Hex("#7BDF8D")
-						}
-						if i == 4 {
-							fill = u.Hex("#70C7CB")
-						}
-						if i == 5 {
-							fill = u.Hex("#80B8E1")
-						}
-						if i == 6 {
-							fill = u.Hex("#FF8374")
-						}
-						u.Box(c).Absolute().Left(8).Top(float32(8+i*26)).Size(122, 23).Radius(5).Border(2, u.Hex("#394157")).Background(fill).Center().Children(func() {
-							u.Text(c, label).FontSize(13).Bold().TextColor(u.Hex("#24394A"))
-						})
-					}
-				})
-			})
-			u.Text(c, "游戏窗口示意").Absolute().Right(12).Bottom(9).FontSize(11).TextColor(u.Hex("#D5F4F4"))
-		})
-	}
-	if f.Index >= 66 && f.Index < 150 {
-		alpha := float32(f.Interpolate([]float64{66, 78, 138, 150}, []float64{0, 1, 1, 0}, render.Interpolation{Easing: u.EaseInOut}))
-		rise := float32(f.Interpolate([]float64{66, 84}, []float64{14, 0}, render.Interpolation{Easing: u.EaseOut}))
-		subtitleAlpha := float32(f.Interpolate([]float64{76, 94}, []float64{0, 1}, render.Interpolation{Easing: u.EaseOut}))
-		u.Box(c).Absolute().Left(0).Top(0).Size(1280, 720).Background(u.RGBA(6, 13, 23, .87)).Opacity(alpha).Center().Children(func() {
-			u.Column(c).Absolute().Left(0).Top(295 + rise).Width(1280).Gap(18).AlignItems(u.Center).Children(func() {
-				u.Text(c, "无需启动 Epic").FontSize(68).Bold().TextColor(u.Hex("#8CCEF6"))
-				u.Text(c, "直接从 Steam 进入游戏").FontSize(27).TextColor(u.Hex("#E6F1F7")).Opacity(subtitleAlpha)
-			})
-		})
-	}
 }
 
 func promoHero(c *u.Context, f render.Frame, covers []*u.Bitmap, outro bool) {
@@ -388,15 +292,14 @@ func promoHero(c *u.Context, f render.Frame, covers []*u.Bitmap, outro bool) {
 		Angle: 22,
 		Stops: []u.GradientStop{{Color: u.Hex("#101722"), At: 0}, {Color: u.Hex("#193650"), At: 1}},
 	})
-	pictures := []int{0, 1, 2}
-	for i, cover := range pictures {
+	for i, cover := range covers {
 		rise := float32(f.Interpolate([]float64{float64(i * 5), float64(i*5 + 28)}, []float64{28, 0}, render.Interpolation{Easing: u.EaseOut}))
 		top := []float32{221, 141, 197}[i] + rise
 		x := []float32{646, 811, 979}[i]
 		u.Box(c).Absolute().Left(x).Top(top).Size(205, 305).Radius(12).Clip().
 			Rotate([]float32{-10, 1, 10}[i]).Border(1, u.Hex("#6E98AE")).
 			Shadow(0, 18, 34, 0, u.RGBA(0, 0, 0, 0.45)).Children(func() {
-			u.Image(c, covers[cover]).Fill().Fit(u.Cover)
+			u.Image(c, cover).Fill().Fit(u.Cover)
 		})
 	}
 	textProgress := float32(f.Interpolate([]float64{0, 18}, []float64{0, 1}, render.Interpolation{Easing: u.EaseOut}))
@@ -414,7 +317,7 @@ func promoHero(c *u.Context, f render.Frame, covers []*u.Bitmap, outro bool) {
 		} else {
 			u.Text(c, "让你的喜加一").FontSize(68).Bold()
 			u.Text(c, "不再吃灰").FontSize(68).Bold().TextColor(accent)
-			u.Text(c, "所有 Epic 游戏，通过 Steam 游玩").FontSize(22).TextColor(u.Hex("#B9CCDD"))
+			u.Text(c, "把已安装的 Epic 游戏带进 Steam").FontSize(22).TextColor(u.Hex("#B9CCDD"))
 		}
 	})
 }
@@ -478,46 +381,4 @@ func promoPointer(c *u.Context, f render.Frame, points [][2]float32, hits []int,
 			Size(size, size).Radius(size/2).Border(2, u.Hex("#78BCEA")).Opacity(1 - fraction)
 	}
 	u.Icon(c, promoCursor).Absolute().Left(x).Top(y).Size(25, 29)
-}
-
-var cachedPromoScore *render.Sound
-
-func promoScore() *render.Sound {
-	if cachedPromoScore != nil {
-		return cachedPromoScore
-	}
-	const rate = 48000
-	samples := make([]float32, rate*26)
-	chords := [][4]float64{
-		{130.81, 261.63, 329.63, 392},
-		{87.31, 261.63, 349.23, 440},
-		{98, 293.66, 392, 493.88},
-		{130.81, 329.63, 392, 523.25},
-	}
-	pattern := [...]int{1, 3, 2, 0, 3, 2, 1, 0}
-	for step := 0; step*rate/4 < len(samples); step++ {
-		start := step * rate / 4
-		chord := chords[(step/8)%len(chords)]
-		note := pattern[step%len(pattern)]
-		for i := 0; i < rate/2 && start+i < len(samples); i++ {
-			at := float64(i) / rate
-			attack := math.Min(at*55, 1)
-			if note != 0 {
-				phase := 2 * math.Pi * chord[note] * at
-				pluck := math.Sin(phase) + .16*math.Sin(2*phase)*math.Exp(-at*10)
-				samples[start+i] += float32(.19 * attack * math.Exp(-at*7) * pluck)
-			}
-			seconds := float64(start+i) / rate
-			if step%2 == 0 && (seconds < 16 || seconds >= 18.8) {
-				bass := math.Sin(2 * math.Pi * chord[0] * at)
-				samples[start+i] += float32(.12 * attack * math.Exp(-at*6) * bass)
-			}
-		}
-	}
-	for i := range samples {
-		fade := math.Min(1, float64(len(samples)-1-i)/(1.5*rate))
-		samples[i] *= float32(fade)
-	}
-	cachedPromoScore = render.SoundOf(rate, 1, samples)
-	return cachedPromoScore
 }

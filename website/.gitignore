@@ -5,3 +5,4 @@ dist/
 video/*-base.mp4
 video/*-overlay.json
 video/*-preview-*.png
+!video/flotsam-launch.mp4

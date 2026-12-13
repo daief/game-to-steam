@@ -1,3 +1,4 @@
+import { score } from './score.js'
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdtempSync, unlinkSync, rmdirSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -19,6 +20,7 @@ function run(command, args, env = process.env) {
 const temp = mkdtempSync(join(tmpdir(), 'game2steam-video-'))
 const overlay = join(temp, 'overlay.json')
 const base = join(temp, 'source.mp4')
+const music = join(temp, 'music.f32')
 const encoded = join(temp, 'overview.mp4')
 try {
   writeFileSync(overlay, JSON.stringify({
@@ -33,12 +35,24 @@ try {
     G2S_VIDEO_PREVIEW: preview ? '1' : '0',
   })
   if (!preview) {
-    run('ffmpeg', ['-hide_banner', '-loglevel', 'warning', '-i', base, '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'copy', '-movflags', '+faststart', '-n', encoded])
+    score(music)
+    // Insert four seconds of captured gameplay between Steam and the end card.
+    const edit = [
+      '[0:v]split=2[body][card]',
+      '[body]trim=end_frame=510,setpts=PTS-STARTPTS,setsar=1[first]',
+      '[card]trim=start_frame=510,setpts=PTS-STARTPTS,setsar=1,fade=out:st=2.6:d=0.4[last]',
+      '[first][1:v][last]concat=n=3:v=1:a=0[video]',
+    ].join(';')
+    run('ffmpeg', ['-hide_banner', '-loglevel', 'warning', '-i', base,
+      '-i', join(directory, 'flotsam-launch.mp4'),
+      '-f', 'f32le', '-ar', '48000', '-ac', '2', '-i', music,
+      '-filter_complex', edit, '-map', '[video]', '-map', '2:a', '-r', '30',
+      '-c:v', 'libx264', '-preset', 'medium', '-crf', '20', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart', '-n', encoded])
     copyFileSync(encoded, output)
     console.log(output)
   }
 } finally {
-  for (const file of [overlay, base, encoded]) {
+  for (const file of [overlay, base, music, encoded]) {
     if (existsSync(file)) unlinkSync(file)
   }
   rmdirSync(temp)

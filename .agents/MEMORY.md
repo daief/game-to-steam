@@ -19,4 +19,4 @@
 - 新导入和启动配置生成统一使用独立认证桥接。桥接已通过实机验证，覆盖从 Steam 直启、Steam Input、Overlay、退出状态及所有权令牌。验证范围见 [Epic 桥接](../docs/bridge-experiment.md)。
 - Go 版本以 go.mod 为准，直接使用 PATH 中的 go。mise 和发布工作流使用 MyGo 打包，NSIS 安装包及便携版均包含主程序和桥接。发布产物包含安装包、便携 ZIP 和 SHA256SUMS.txt。
 - 端内更新使用 MyGo 原生 updater，源为 GitHub Releases。Windows 发布另上传含主程序和桥接的签名归档，最后上传更新清单。发布配置见 [应用架构](../docs/architecture.md)。
-- 门户位于 website，使用 Vite、Solid 和 pnpm 12。产品视频由 website/video 下的源码生成，MP4 由 Git 忽略。Windows 发布构建使用 pnpm build:release，需要预缓存 Go 模块及带 libx264 的 FFmpeg。
+- 门户位于 website，使用 Vite、Solid 和 pnpm 12。产品视频由 website/video 下的源码生成，成片由 Git 忽略，实录素材 `website/video/flotsam-launch.mp4` 需随源码提交。Windows 发布构建使用 pnpm build:release，需要预缓存 Go 模块及带 libx264 的 FFmpeg。
