@@ -24,6 +24,7 @@ import (
 var Version = "0.2.7"
 
 type app struct {
+	updates                                 updatePreferences
 	epicAuthOpen, epicForgetOpen            bool
 	epicAuthCode                            string
 	win                                     *mygo.Window
@@ -422,12 +423,7 @@ func (a *app) settingsView(c *nativeui.Context) {
 				})
 			})
 			a.networkSettings(c)
-			section(c, "应用更新", "", func() {
-				nativeui.Row(c).WidthPercent(100).Gap(12).AlignItems(nativeui.Center).Children(func() {
-					nativeui.Text(c, "当前版本 "+Version).Grow(1).TextColor(c.Theme().TextMuted)
-					nativeui.Button(c, "检查更新").Height(30).Disabled(a.busy).OnClick(updater.CheckForUpdates)
-				})
-			})
+			a.updateSettings(c)
 			nativeui.Row(c).WidthPercent(100).Padding(12, 16).Gap(12).AlignItems(nativeui.Center).Background(c.Theme().Surface).Border(1, c.Theme().Border).Radius(6).Children(func() {
 				nativeui.Column(c).Grow(1).MinWidth(0).Gap(5).Children(func() {
 					nativeui.Text(c, "数据与备份").FontSize(12).Bold()
@@ -488,6 +484,7 @@ func Run() error {
 		}
 	}
 	mygo.App.WhenReady(func() {
+		a.updates.connect()
 		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Game2Steam", Width: 980, Height: 600, MinWidth: 980, MinHeight: 600, StateKey: "main", Content: nativeui.View(a.view)})
 		if err := a.win.SetIcon(assets.Icon); err != nil {
 			a.status = "设置窗口图标失败: " + err.Error()
@@ -495,6 +492,10 @@ func Run() error {
 		// MyGo restores saved outer bounds without clamping them to new minima.
 		// Ensure old window state cannot collapse the artwork browser on startup.
 		ensureMainWindowSize(a.win)
+		a.win.OnClosed(updater.OnChange(func() {
+			a.updates.refresh()
+			a.win.Invalidate()
+		}))
 
 		steamContext, stopSteamWatch := context.WithCancel(context.Background())
 		a.win.OnClosed(stopSteamWatch)
