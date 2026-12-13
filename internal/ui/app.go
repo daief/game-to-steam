@@ -21,7 +21,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.6"
+var Version = "0.2.7"
 
 type app struct {
 	epicAuthOpen, epicForgetOpen            bool

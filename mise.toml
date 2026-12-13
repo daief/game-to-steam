@@ -20,7 +20,7 @@ run = "go test ./..."
 [tasks.bridge-build]
 description = "构建独立 Epic 桥接程序（不修改 Steam 快捷方式）"
 env = { GOOS = "windows", GOARCH = "amd64" }
-run = 'go build -mod=readonly -trimpath -o build/bridge/epic-bridge.exe ./cmd/epic-bridge'
+run = 'go build -mod=readonly -trimpath -ldflags="-H=windowsgui" -o build/bridge/epic-bridge.exe ./cmd/epic-bridge'
 
 [tasks.check]
 description = "运行 Go 静态检查和 MyGo UI 生命周期检查"

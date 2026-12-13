@@ -1,10 +1,10 @@
 {
   "name": "Game2Steam",
   "identifier": "io.daief.gametosteam",
-  "version": "0.2.6",
+  "version": "0.2.7",
   "icon": "assets/icon.png",
   "out": "build",
-  "buildCommand": "go build -mod=readonly -trimpath -ldflags=\"-s -w\" -o build/bridge/epic-bridge.exe ./cmd/epic-bridge",
+  "buildCommand": "go build -mod=readonly -trimpath -ldflags=\"-s -w -H=windowsgui\" -o build/bridge/epic-bridge.exe ./cmd/epic-bridge",
   "resources": [
     "build/bridge/epic-bridge.exe"
   ]
