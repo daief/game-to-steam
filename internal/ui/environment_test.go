@@ -56,7 +56,7 @@ func TestPreviewArtifact(t *testing.T) {
 	a.snapshot.Profile.Name = "已隐藏"
 	a.snapshot.Profile.Root = `C:\Program Files (x86)\Steam`
 	a.steamChecked = true
-	a.svc.Dir = `%AppData%\Game2Steam`
+	a.svc.Dir = `%AppData%\GameToSteam`
 	a.snapshot.Games = []model.Game{
 		{ID: "alpha", Name: "Hades · 黑帝斯", InstallDir: `D:\Games\Hades`, Executable: `D:\Games\Hades\Hades.exe`},
 		{ID: "beta", Name: "Death Stranding · 死亡搁浅", InstallDir: `D:\Games\DeathStranding`, Managed: true},

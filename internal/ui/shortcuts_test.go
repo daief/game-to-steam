@@ -140,7 +140,7 @@ func TestShortcutWorkspacePreviewArtifacts(t *testing.T) {
 			a := shortcutWorkspaceApp(t)
 			a.shortcutTab = tab
 			if tab == 0 {
-				a.snapshot.Shortcuts[0].Exe = `"C:\apps\Game2Steam\epic-bridge.exe"`
+				a.snapshot.Shortcuts[0].Exe = `"C:\apps\GameToSteam\epic-bridge.exe"`
 				a.snapshot.Shortcuts[0].Options = `--game ns:item:hades --manifest-dir "C:\ProgramData\Epic Games\Manifests" --launch-mode authenticated -- -windowed`
 			}
 			a.selectShortcut(a.snapshot.Shortcuts[0])

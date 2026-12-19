@@ -21,7 +21,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.7"
+var Version = "0.2.8"
 
 type app struct {
 	updates                                 updatePreferences
@@ -462,7 +462,7 @@ func (a *app) settingsView(c *nativeui.Context) {
 // Run initializes the application and runs the native UI event loop.
 // Call it from the main goroutine.
 func Run() error {
-	mygo.App.SetName("Game2Steam")
+	mygo.App.SetName("GameToSteam")
 	if packagedVersion := mygo.App.Version(); packagedVersion != "" {
 		Version = packagedVersion
 	}
@@ -485,7 +485,7 @@ func Run() error {
 	}
 	mygo.App.WhenReady(func() {
 		a.updates.connect()
-		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "Game2Steam", Width: 980, Height: 600, MinWidth: 980, MinHeight: 600, StateKey: "main", Content: nativeui.View(a.view)})
+		a.win = mygo.NewWindow(mygo.WindowOptions{Title: "GameToSteam", Width: 980, Height: 600, MinWidth: 980, MinHeight: 600, StateKey: "main", Content: nativeui.View(a.view)})
 		if err := a.win.SetIcon(assets.Icon); err != nil {
 			a.status = "设置窗口图标失败: " + err.Error()
 		}

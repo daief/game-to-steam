@@ -12,7 +12,7 @@ import (
 func TestGameOptionsPreserveBridgeCommand(t *testing.T) {
 	prefix := []string{"--game", "ns:item:game", "--manifest-dir", `C:\Program Data\Epic`, "--launch-mode", "authenticated"}
 	original := windows.ComposeCommandLine(append(append([]string{}, prefix...), "--", "-windowed", "--title", "a b"))
-	e := &shortcutEditor{draft: model.LaunchSettings{Exe: `"C:\Game2Steam\epic-bridge.exe"`, Options: original}}
+	e := &shortcutEditor{draft: model.LaunchSettings{Exe: `"C:\GameToSteam\epic-bridge.exe"`, Options: original}}
 	e.syncOptions()
 	if e.draft.Options != original || e.gameOptions != `-windowed --title "a b"` {
 		t.Fatal("opening editor changed command or exposed bridge options", e)
@@ -85,7 +85,7 @@ func TestLaunchAdvancedFieldsAreOptional(t *testing.T) {
 func TestBridgeGameOptionsEditThroughUI(t *testing.T) {
 	a := shortcutWorkspaceApp(t)
 	sc := &a.snapshot.Shortcuts[0]
-	sc.Exe = `"C:\Game2Steam\epic-bridge.exe"`
+	sc.Exe = `"C:\GameToSteam\epic-bridge.exe"`
 	sc.Options = `--game opaque-id --manifest-dir "C:\Epic Manifests" --launch-mode authenticated`
 	a.selectShortcut(*sc)
 	tt := nativeui.NewTester(a.view, 1100, 800)

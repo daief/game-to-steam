@@ -12,7 +12,7 @@ func (a *app) navigation(c *nativeui.Context) {
 			nativeui.Box(c).Size(26, 26).Radius(5).Background(t.Accent).Center().Children(func() {
 				nativeui.Text(c, "G").FontSize(15).Bold().TextColor(t.AccentText)
 			})
-			nativeui.Text(c, "Game2Steam").FontSize(14).Bold().Tooltip("v" + Version)
+			nativeui.Text(c, "GameToSteam").FontSize(14).Bold().Tooltip("v" + Version)
 		})
 		for _, item := range []struct {
 			page string

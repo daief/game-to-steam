@@ -1,6 +1,6 @@
 # 应用架构
 
-Game2Steam 是 Windows amd64 桌面应用，使用 Go 和 MyGo。它扫描本机已安装的 Epic 游戏，在最近使用的 Steam 账号下创建非 Steam 快捷方式，并管理快捷方式的启动配置和封面。
+GameToSteam 是 Windows amd64 桌面应用，使用 Go 和 MyGo。它扫描本机已安装的 Epic 游戏，在最近使用的 Steam 账号下创建非 Steam 快捷方式，并管理快捷方式的启动配置和封面。
 
 | 模块 | 职责 |
 | --- | --- |
@@ -13,7 +13,7 @@ Game2Steam 是 Windows amd64 桌面应用，使用 Go 和 MyGo。它扫描本机
 
 ## 数据与写入
 
-- 状态、封面缓存和备份位于 `%AppData%/Game2Steam`。SteamGridDB API Key 保存在 Windows 凭据管理器。
+- 状态、封面缓存和备份位于 `%AppData%/GameToSteam`。SteamGridDB API Key 保存在 Windows 凭据管理器。
 - 修改 Steam 数据前检查 Steam 已退出、目标账号和文件快照，再备份目标文件并替换。普通失败尝试恢复。异常中断后按备份清单恢复。
 - 快捷方式写入保留未知字段及未操作条目。无法解析的文件拒绝覆盖。接管保留原 AppID、启动设置和封面。
 - 删除受管理的 Epic 快捷方式时记录 AppID 和累计时长，重导入时按账号和游戏恢复。可选图片清理只匹配该 AppID 的 Steam 图片。

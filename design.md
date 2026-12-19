@@ -1,4 +1,4 @@
-# Game2Steam 界面重设计
+# GameToSteam 界面重设计
 
 状态：已按本方案完成原生 UI 重构及多尺寸软件渲染验证，真实 Windows 窗口待人工验收。当前功能事实以代码和 `.agents/MEMORY.md` 为准。
 

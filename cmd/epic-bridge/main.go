@@ -54,7 +54,7 @@ func main() {
 	if err := run(); err != nil {
 		if _, writeErr := fmt.Fprintln(os.Stderr, "桥接失败：", err); writeErr != nil {
 			message, _ := windows.UTF16PtrFromString(err.Error())
-			title, _ := windows.UTF16PtrFromString("Game2Steam 启动失败")
+			title, _ := windows.UTF16PtrFromString("GameToSteam 启动失败")
 			windows.MessageBox(0, message, title, windows.MB_ICONERROR|windows.MB_SETFOREGROUND)
 		}
 		os.Exit(1)

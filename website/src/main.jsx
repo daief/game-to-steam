@@ -37,7 +37,7 @@ function App() {
       <header class="shell">
         <a class="brand" href="#">
           <img src={media("icon.png")} alt="" />
-          Game2Steam
+          GameToSteam
         </a>
         <nav aria-label="站点导航">
           <a href="#video">视频</a>
@@ -90,7 +90,7 @@ function App() {
             </div>
             <p class="platform">Windows 64 位</p>
             <p class="platform">
-              本站展示的所有游戏仅用于测试和演示，使用 Game2Steam
+              本站展示的所有游戏仅用于测试和演示，使用 GameToSteam
               不代表您拥有这些游戏或已获得游玩授权。
             </p>
           </div>
@@ -135,11 +135,11 @@ function App() {
             controls
             playsinline
             preload="none"
-            poster={media("game2steam-overview-poster.jpg")}
-            aria-label="Game2Steam 产品视频"
+            poster={media("gametosteam-overview-poster.jpg")}
+            aria-label="GameToSteam 产品视频"
           >
-            <source src={media("game2steam-overview.mp4")} type="video/mp4" />
-            <a href={media("game2steam-overview.mp4")}>下载视频</a>
+            <source src={media("gametosteam-overview.mp4")} type="video/mp4" />
+            <a href={media("gametosteam-overview.mp4")}>下载视频</a>
           </video>
         </section>
         <section id="guide" class="guide" aria-labelledby="guide-title">
@@ -152,7 +152,7 @@ function App() {
               <p>
                 <a href={repo + "/releases/latest"}>下载 Windows 版</a>
                 ，安装后打开
-                Game2Steam。使用便携版时，解压到同一目录即可运行。游戏先在 Epic
+                GameToSteam。使用便携版时，解压到同一目录即可运行。游戏先在 Epic
                 客户端安装。
               </p>
             </li>
@@ -189,8 +189,8 @@ function App() {
               >
                 <img
                   src={media("flotsam-import.jpg")}
-                  width="1680"
-                  height="900"
+                  width="1120"
+                  height="600"
                   loading="lazy"
                   alt="Epic 游戏列表中勾选了《浮游世界》，右下角显示导入所选（1）"
                 />
@@ -219,8 +219,8 @@ function App() {
               >
                 <img
                   src={media("flotsam-artwork.jpg")}
-                  width="1680"
-                  height="900"
+                  width="1120"
+                  height="600"
                   loading="lazy"
                   alt="《浮游世界》的封面配置页面，显示竖版封面候选和保存按钮"
                 />
@@ -255,7 +255,7 @@ function App() {
         </section>
       </main>
       <footer class="shell">
-        <span>Game2Steam</span>
+        <span>GameToSteam</span>
         <a href={repo + "/releases"}>版本记录</a>
       </footer>
     </>

@@ -21,7 +21,7 @@ var promoCursor = u.MustParseSVG([]byte(`<svg xmlns="http://www.w3.org/2000/svg"
 
 const promoFPS = 30
 
-func TestRenderGame2SteamOverview(t *testing.T) {
+func TestRenderGameToSteamOverview(t *testing.T) {
 	output := os.Getenv("G2S_VIDEO_OUTPUT")
 	if output == "" {
 		t.Skip("optional render")
@@ -308,7 +308,7 @@ func promoHero(c *u.Context, f render.Frame, covers []*u.Bitmap, outro bool) {
 			u.Box(c).Size(34, 34).Radius(7).Background(accent).Center().Children(func() {
 				u.Text(c, "G").FontSize(22).Bold().TextColor(ink)
 			})
-			u.Text(c, "Game2Steam").FontSize(23).Bold()
+			u.Text(c, "GameToSteam").FontSize(23).Bold()
 		})
 		if outro {
 			u.Text(c, "无需启动 Epic，").FontSize(55).Bold()
@@ -338,7 +338,7 @@ func promoScreen(c *u.Context, f render.Frame, label, heading string, screen *u.
 		changes = []int{72}
 	}
 	promoHeading(c, f, label, heading, changes...)
-	u.Text(c, "Game2Steam").Absolute().Right(80).Top(48).FontSize(19).Bold().TextColor(u.Hex("#A7BDD1"))
+	u.Text(c, "GameToSteam").Absolute().Right(80).Top(48).FontSize(19).Bold().TextColor(u.Hex("#A7BDD1"))
 }
 
 func promoHeading(c *u.Context, f render.Frame, label, heading string, changes ...int) {

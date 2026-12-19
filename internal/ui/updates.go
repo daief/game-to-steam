@@ -62,8 +62,8 @@ func (a *app) updateSettings(c *u.Context) {
 				u.Switch(c, value).Label(label + "开关").Disabled(disabled || save == nil).OnClick(func() { save(*value) })
 			})
 		}
-		toggle("自动检查更新", "Game2Steam 运行期间每天检查一次。", &p.checks, p.setChecks, false)
-		hint := "在后台下载并安装更新，下次启动 Game2Steam 时生效。"
+		toggle("自动检查更新", "GameToSteam 运行期间每天检查一次。", &p.checks, p.setChecks, false)
+		hint := "在后台下载并安装更新，下次启动 GameToSteam 时生效。"
 		if !p.checks {
 			hint = "开启自动检查更新后可用。"
 		}

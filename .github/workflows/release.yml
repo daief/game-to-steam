@@ -92,17 +92,17 @@ jobs:
           }
           go tool mygo build -platform windows/amd64
           if ($LASTEXITCODE -ne 0) { throw 'MyGo packaging failed.' }
-          $setup = "build/windows-amd64/game2steam-setup-$env:APP_VERSION-amd64.exe"
+          $setup = "build/windows-amd64/gametosteam-setup-$env:APP_VERSION-amd64.exe"
           if (-not (Test-Path -LiteralPath $setup)) { throw 'MyGo did not produce the setup executable.' }
-          foreach ($file in @('Game2Steam.exe', 'epic-bridge.exe')) {
+          foreach ($file in @('GameToSteam.exe', 'epic-bridge.exe')) {
             if (-not (Test-Path -LiteralPath "build/windows-amd64/$file")) { throw "Missing packaged file: $file" }
           }
           New-Item -ItemType Directory -Path dist -Force | Out-Null
-          Copy-Item -LiteralPath $setup -Destination "dist/game2steam-setup-$env:APP_VERSION-amd64.exe"
+          Copy-Item -LiteralPath $setup -Destination "dist/gametosteam-setup-$env:APP_VERSION-amd64.exe"
 
       - name: Verify signed update package
         run: |
-          $archive = "game2steam-$env:APP_VERSION-windows-amd64.tar.gz"
+          $archive = "gametosteam-$env:APP_VERSION-windows-amd64.tar.gz"
           $stage = 'build/windows-amd64'
           $manifest = Get-Content -LiteralPath "$stage/update-windows-amd64.json" -Raw | ConvertFrom-Json
           $url = "https://github.com/${env:GITHUB_REPOSITORY}/releases/download/${env:RELEASE_TAG}/$archive"
@@ -112,15 +112,15 @@ jobs:
           }
           $entries = tar -tf "$stage/$archive"
           if ($LASTEXITCODE -ne 0) { throw 'Cannot read the update archive.' }
-          foreach ($file in @('Game2Steam.exe', 'epic-bridge.exe')) {
+          foreach ($file in @('GameToSteam.exe', 'epic-bridge.exe')) {
             if ($file -cnotin $entries) { throw "Missing update file: $file" }
           }
           Copy-Item -LiteralPath "$stage/$archive","$stage/update-windows-amd64.json" -Destination dist
 
       - name: Create portable archive and checksums
         run: |
-          $archive = "dist/Game2Steam-$env:APP_VERSION-windows-amd64.zip"
-          Compress-Archive -LiteralPath build/windows-amd64/Game2Steam.exe,build/windows-amd64/epic-bridge.exe -DestinationPath $archive
+          $archive = "dist/GameToSteam-$env:APP_VERSION-windows-amd64.zip"
+          Compress-Archive -LiteralPath build/windows-amd64/GameToSteam.exe,build/windows-amd64/epic-bridge.exe -DestinationPath $archive
           $checksums = Get-ChildItem dist -File | Where-Object { $_.Extension -in '.exe', '.zip' } | Sort-Object Name | ForEach-Object {
             $hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
             "$hash  $($_.Name)"
@@ -131,8 +131,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload $env:RELEASE_TAG "dist/game2steam-setup-$env:APP_VERSION-amd64.exe" "dist/Game2Steam-$env:APP_VERSION-windows-amd64.zip" dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --clobber
+          gh release upload $env:RELEASE_TAG "dist/gametosteam-setup-$env:APP_VERSION-amd64.exe" "dist/GameToSteam-$env:APP_VERSION-windows-amd64.zip" dist/SHA256SUMS.txt --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload the Windows release.' }
-          gh release upload $env:RELEASE_TAG "dist/game2steam-$env:APP_VERSION-windows-amd64.tar.gz" --repo $env:GITHUB_REPOSITORY --clobber
+          gh release upload $env:RELEASE_TAG "dist/gametosteam-$env:APP_VERSION-windows-amd64.tar.gz" --repo $env:GITHUB_REPOSITORY --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Could not upload the signed update archive.' }
           gh release upload $env:RELEASE_TAG dist/update-windows-amd64.json --repo $env:GITHUB_REPOSITORY --clobber

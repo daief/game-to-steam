@@ -1,9 +1,9 @@
 import { writeFileSync } from 'node:fs'
 
-// 12 bars at 120 BPM. Render deterministic stereo PCM for the release build.
+// 13 bars at 120 BPM. Render deterministic stereo PCM for the release build.
 export function score(file) {
   const rate = 48000
-  const out = new Float32Array(rate * 24 * 2)
+  const out = new Float32Array(rate * 26 * 2)
   const { sin, exp, PI } = Math
   const tau = 2 * PI
   let seed = 173
@@ -33,10 +33,10 @@ export function score(file) {
     [38, 57, 61, 64, 66], [37, 56, 59, 61, 64],
     [35, 54, 57, 61, 62], [33, 52, 56, 59, 61],
   ]
-  for (let bar = 0; bar < 12; bar++) {
+  for (let bar = 0; bar < 13; bar++) {
     const start = bar * 2
-    const [root, ...notes] = chords[bar === 11 ? 0 : bar % 4]
-    const quiet = bar === 8 || bar === 11
+    const [root, ...notes] = chords[bar === 12 ? 0 : bar % 4]
+    const quiet = bar === 8 || bar === 12
     for (const beat of quiet ? [0] : [0, .78, 1.5]) {
       notes.forEach((n, i) => keys(start + beat + .012 * i, n,
         beat ? .034 : .061, (i - 1.5) * .32, quiet ? 2 : beat ? .46 : .93))
@@ -67,15 +67,15 @@ export function score(file) {
   // Leave space for the action, then reprise the opening motif at the menu.
   for (const [time, note] of [[.25, 69], [.75, 73], [1, 76], [1.75, 73], [2, 71],
     [6.25, 68], [6.75, 71], [7, 73], [10.5, 76], [11, 73], [11.75, 71],
-    [12, 69], [14, 68], [14.75, 71], [15, 73], [18.75, 69], [19, 73],
-    [19.5, 76], [20, 78], [20.75, 76], [21, 73], [21.75, 71], [22, 69]]) {
+    [12, 69], [14, 68], [14.75, 71], [15, 73], [20.75, 69], [21, 73],
+    [21.5, 76], [22, 78], [22.75, 76], [23, 73], [23.75, 71], [24, 69]]) {
     keys(time, note, .085, -.12)
     keys(time + .375, note, .022, .58)
   }
   for (const frame of [114, 186, 254, 296, 350, 386, 474]) {
     mix(frame / 30, .11, .085, 0, t => (noise() * .4 + sin(tau * 920 * t)) * exp(-58 * t))
   }
-  for (const end of [3, 13.8, 17, 21]) {
+  for (const end of [3, 13.8, 17, 23]) {
     let low = 0
     mix(end - .58, .82, .16, 0, t => {
       low += .16 * (noise() - low)

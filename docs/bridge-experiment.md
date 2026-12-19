@@ -1,8 +1,8 @@
 # Epic 桥接
 
-Game2Steam 为新导入的游戏生成 `epic-bridge.exe --launch-mode authenticated` 快捷方式。桥接使用独立 Epic 登录会话，从 Steam 启动本机已安装游戏，继承 Steam 环境并跟踪游戏退出。Epic 官方启动器继续负责安装、更新和云存档。
+GameToSteam 为新导入的游戏生成 `epic-bridge.exe --launch-mode authenticated` 快捷方式。桥接使用独立 Epic 登录会话，从 Steam 启动本机已安装游戏，继承 Steam 环境并跟踪游戏退出。Epic 官方启动器继续负责安装、更新和云存档。
 
-- 在 Game2Steam 设置中管理独立登录。客户端和桥接共用受 DPAPI 和 ACL 保护的会话文件，不读取官方启动器凭据。
+- 在 GameToSteam 设置中管理独立登录。客户端和桥接共用受 DPAPI 和 ACL 保护的会话文件，不读取官方启动器凭据。
 - 依据游戏清单获取所需的所有权令牌。游戏附加参数放在 `--` 后，认证字段禁止覆盖。日志位于应用数据目录的 `bridge/logs`，不记录凭据或完整启动命令。
 - 桥接随安装包和便携版提供，与主程序放在同一目录。缺少桥接时会报错。已有自定义启动命令在接管或重复导入时保留。
 
