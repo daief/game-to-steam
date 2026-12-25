@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"game-to-steam/internal/model"
@@ -91,6 +92,74 @@ func TestManifestPathDetectionAndLegacyRedirect(t *testing.T) {
 	missing := filepath.Join(root, "missing")
 	if ResolveManifestPath(custom) != custom || ResolveManifestPath(missing) != missing {
 		t.Fatal("existing or custom manifest path was rewritten")
+	}
+}
+
+func TestScanNewClientInstallations(t *testing.T) {
+	root := filepath.Join(t.TempDir(), "com.epicgames.eglv2")
+	items := filepath.Join(root, "import-scan", "v1-items")
+	mustMkdir := func(dir string) {
+		t.Helper()
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mustMkdir(items)
+	oldInstall := filepath.Join(t.TempDir(), "old")
+	newInstall := filepath.Join(t.TempDir(), "SeaofStarsSunsetEdition")
+	fallbackInstall := filepath.Join(t.TempDir(), "fallback")
+	mustMkdir(oldInstall)
+	mustMkdir(newInstall)
+	mustMkdir(fallbackInstall)
+	mustMkdir(filepath.Join(root, "cache", "prod", "account", "account1"))
+	_ = os.WriteFile(filepath.Join(newInstall, "SeaOfStars.exe"), nil, 0600)
+
+	legacy := manifest{DisplayName: "旧游戏", InstallLocation: oldInstall, LaunchExecutable: "old.exe", CatalogNamespace: "ns", CatalogItemId: "item", AppName: "app"}
+	b, _ := json.Marshal(legacy)
+	if err := os.WriteFile(filepath.Join(items, "old.item"), b, 0600); err != nil {
+		t.Fatal(err)
+	}
+	cache := `{"items":[{"title":"Sea of Stars: Sunset Edition","relationshipId":"ns2:item2:app2","appId":{"namespaceId":"ns2","itemId":"item2","appName":"app2"}}]}`
+	if err := os.WriteFile(filepath.Join(root, "cache", "prod", "account", "account1", "library-cache.json"), []byte(cache), 0600); err != nil {
+		t.Fatal(err)
+	}
+	quote := func(s string) string { q, _ := json.Marshal(s); return string(q) }
+	installations := strings.Join([]string{
+		`{"installationId":"1","complete":true,"dir":` + quote(oldInstall) + `,"platform":"Windows","namespace":"ns","itemId":"item","artifactId":"app","launchExecutable":"old.exe"}`,
+		`{"installationId":"2","complete":false,"dir":` + quote(newInstall) + `,"platform":"Windows","namespace":"ns2","itemId":"item2","artifactId":"app2","launchExecutable":"wrong.exe"}`,
+		`{"installationId":"2","complete":true,"dir":` + quote(newInstall) + `,"platform":"Windows","namespace":"ns2","itemId":"item2","artifactId":"app2","launchCommand":"-flag","launchExecutable":"SeaOfStars.exe"}`,
+		`{"installationId":"3","complete":true,"dir":` + quote(newInstall) + `,"platform":"Windows","namespace":"ns3","itemId":"item3","artifactId":"app3","launchExecutable":"gone.exe"}`,
+		`{"installationId":"3","deleted":true}`,
+		`{"installationId":"4","complete":true,"dir":` + quote(fallbackInstall) + `,"platform":"Windows","namespace":"ns4","itemId":"item4","artifactId":"app4","launchExecutable":"FallbackGame.exe"}`,
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(root, "installations.jsonl"), []byte(installations), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	games, warnings, err := Scan(items)
+	if err != nil || len(warnings) != 0 {
+		t.Fatalf("games=%+v warnings=%v err=%v", games, warnings, err)
+	}
+	byID := map[string]model.Game{}
+	for _, g := range games {
+		byID[g.ID] = g
+	}
+	if len(games) != 3 {
+		t.Fatalf("games=%+v", games)
+	}
+	if g := byID["ns:item:app"]; g.Name != "旧游戏" {
+		t.Fatalf("legacy manifest should win on duplicate id: %+v", g)
+	}
+	sea, ok := byID["ns2:item2:app2"]
+	if !ok || sea.Name != "Sea of Stars: Sunset Edition" || sea.InstallDir != newInstall ||
+		sea.Executable != filepath.Join(newInstall, "SeaOfStars.exe") || sea.LaunchCommand != "-flag" || !sea.RequiresAuth {
+		t.Fatalf("unexpected new client game: %+v", sea)
+	}
+	if _, ok := byID["ns3:item3:app3"]; ok {
+		t.Fatal("deleted installation was scanned")
+	}
+	if g := byID["ns4:item4:app4"]; g.Name != "FallbackGame" {
+		t.Fatalf("expected executable name fallback: %+v", g)
 	}
 }
 

@@ -34,6 +34,155 @@ func requiresOwnershipToken(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &value) == nil && strings.EqualFold(strings.TrimSpace(value), "true")
 }
 
+type clientInstallation struct {
+	InstallationID   string `json:"installationId"`
+	Complete         bool   `json:"complete"`
+	Deleted          bool   `json:"deleted"`
+	Dir              string `json:"dir"`
+	Platform         string `json:"platform"`
+	Namespace        string `json:"namespace"`
+	ItemID           string `json:"itemId"`
+	ArtifactID       string `json:"artifactId"`
+	LaunchCommand    string `json:"launchCommand"`
+	LaunchExecutable string `json:"launchExecutable"`
+}
+
+// clientInstallationsRoot returns the new Epic client data directory when dir is its v1-items folder.
+func clientInstallationsRoot(dir string) string {
+	clean := filepath.Clean(dir)
+	root := filepath.Dir(filepath.Dir(clean))
+	if !strings.EqualFold(filepath.Base(clean), "v1-items") ||
+		!strings.EqualFold(filepath.Base(filepath.Dir(clean)), "import-scan") ||
+		!strings.EqualFold(filepath.Base(root), "com.epicgames.eglv2") {
+		return ""
+	}
+	return root
+}
+
+// joinExecutable resolves a manifest-relative executable inside installDir.
+func joinExecutable(installDir, rel string) (string, bool) {
+	rel = strings.ReplaceAll(rel, `\`, string(filepath.Separator))
+	rel = strings.ReplaceAll(rel, "/", string(filepath.Separator))
+	if filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(filepath.Clean(rel), ".."+string(filepath.Separator)) {
+		return "", false
+	}
+	return filepath.Join(installDir, rel), true
+}
+
+// libraryTitles maps app IDs to display names from the new client's account cache.
+func libraryTitles(root string) map[string]string {
+	titles := map[string]string{}
+	files, _ := filepath.Glob(filepath.Join(root, "cache", "prod", "account", "*", "library-cache.json"))
+	for _, file := range files {
+		data, err := os.ReadFile(file)
+		if err != nil {
+			continue
+		}
+		var cache struct {
+			Items []struct {
+				Title          string `json:"title"`
+				RelationshipID string `json:"relationshipId"`
+				AppID          struct {
+					NamespaceID string `json:"namespaceId"`
+					ItemID      string `json:"itemId"`
+					AppName     string `json:"appName"`
+				} `json:"appId"`
+			} `json:"items"`
+		}
+		if json.Unmarshal(data, &cache) != nil {
+			continue
+		}
+		for _, item := range cache.Items {
+			id := item.RelationshipID
+			if id == "" && item.AppID.NamespaceID != "" && item.AppID.ItemID != "" && item.AppID.AppName != "" {
+				id = item.AppID.NamespaceID + ":" + item.AppID.ItemID + ":" + item.AppID.AppName
+			}
+			if id != "" && item.Title != "" {
+				if _, ok := titles[id]; !ok {
+					titles[id] = item.Title
+				}
+			}
+		}
+	}
+	return titles
+}
+
+// scanClientInstallations adds games installed after the new client replaced .item manifests.
+func scanClientInstallations(root string, seen map[string]bool, games *[]model.Game, warnings *[]string) {
+	data, err := os.ReadFile(filepath.Join(root, "installations.jsonl"))
+	if err != nil {
+		if !os.IsNotExist(err) {
+			*warnings = append(*warnings, fmt.Sprintf("installations.jsonl: %v", err))
+		}
+		return
+	}
+	titles := libraryTitles(root)
+	latest := map[string]clientInstallation{}
+	ids := []string{}
+	for i, line := range strings.Split(string(data), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var rec clientInstallation
+		if err := json.Unmarshal([]byte(line), &rec); err != nil {
+			*warnings = append(*warnings, fmt.Sprintf("installations.jsonl:%d: %v", i+1, err))
+			continue
+		}
+		if rec.InstallationID == "" {
+			continue
+		}
+		if rec.Deleted {
+			delete(latest, rec.InstallationID)
+			continue
+		}
+		if _, ok := latest[rec.InstallationID]; !ok {
+			ids = append(ids, rec.InstallationID)
+		}
+		latest[rec.InstallationID] = rec
+	}
+	for _, installID := range ids {
+		rec, ok := latest[installID]
+		if !ok || !rec.Complete || (rec.Platform != "" && !strings.EqualFold(rec.Platform, "Windows")) {
+			continue
+		}
+		if rec.Namespace == "" || rec.ItemID == "" || rec.ArtifactID == "" || rec.Dir == "" {
+			*warnings = append(*warnings, installID+": 缺少游戏标识或安装路径")
+			continue
+		}
+		id := rec.Namespace + ":" + rec.ItemID + ":" + rec.ArtifactID
+		if seen[id] {
+			continue
+		}
+		if stat, err := os.Stat(rec.Dir); err != nil || !stat.IsDir() {
+			*warnings = append(*warnings, installID+": 安装目录不存在")
+			continue
+		}
+		exe := ""
+		if rec.LaunchExecutable != "" {
+			var ok bool
+			exe, ok = joinExecutable(rec.Dir, rec.LaunchExecutable)
+			if !ok {
+				*warnings = append(*warnings, installID+": 无效的可执行文件路径")
+				continue
+			}
+		}
+		name := titles[id]
+		if name == "" && exe != "" {
+			name = strings.TrimSuffix(filepath.Base(exe), filepath.Ext(exe))
+		}
+		if name == "" {
+			name = filepath.Base(rec.Dir)
+		}
+		seen[id] = true
+		*games = append(*games, model.Game{
+			ID: id, Name: name, InstallDir: rec.Dir, Executable: exe, LaunchCommand: rec.LaunchCommand,
+			Namespace: rec.Namespace, CatalogID: rec.ItemID, AppName: rec.ArtifactID,
+			RequiresAuth: true,
+		})
+	}
+}
+
 func LegacyManifestPath() string {
 	base := os.Getenv("ProgramData")
 	if base == "" {
@@ -75,13 +224,14 @@ func ResolveManifestPath(dir string) string {
 }
 
 func Scan(dir string) ([]model.Game, []string, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, nil, fmt.Errorf("无法读取 Epic 清单目录 %s: %w", dir, err)
-	}
 	games := []model.Game{}
 	warnings := []string{}
 	seen := map[string]bool{}
+	root := clientInstallationsRoot(dir)
+	entries, err := os.ReadDir(dir)
+	if err != nil && root == "" {
+		return nil, nil, fmt.Errorf("无法读取 Epic 清单目录 %s: %w", dir, err)
+	}
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".item") {
 			continue
@@ -113,13 +263,12 @@ func Scan(dir string) ([]model.Game, []string, error) {
 		}
 		exe := ""
 		if m.LaunchExecutable != "" {
-			rel := strings.ReplaceAll(m.LaunchExecutable, `\`, string(filepath.Separator))
-			rel = strings.ReplaceAll(rel, "/", string(filepath.Separator))
-			if filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(filepath.Clean(rel), ".."+string(filepath.Separator)) {
+			var ok bool
+			exe, ok = joinExecutable(m.InstallLocation, m.LaunchExecutable)
+			if !ok {
 				warnings = append(warnings, m.DisplayName+": 无效的可执行文件路径")
 				continue
 			}
-			exe = filepath.Join(m.InstallLocation, rel)
 		}
 		id := m.CatalogNamespace + ":" + m.CatalogItemId + ":" + m.AppName
 		if seen[id] {
@@ -127,6 +276,9 @@ func Scan(dir string) ([]model.Game, []string, error) {
 		}
 		seen[id] = true
 		games = append(games, model.Game{ID: id, Name: m.DisplayName, InstallDir: m.InstallLocation, Executable: exe, LaunchCommand: m.LaunchCommand, Namespace: m.CatalogNamespace, CatalogID: m.CatalogItemId, AppName: m.AppName, Managed: m.BIsManaged, HasDLC: len(m.ExpectingDLCInstalled) > 0, RequiresAuth: m.BRequiresAuth, RequiresOwnershipToken: requiresOwnershipToken(m.OwnershipToken)})
+	}
+	if root != "" {
+		scanClientInstallations(root, seen, &games, &warnings)
 	}
 	sort.Slice(games, func(i, j int) bool { return strings.ToLower(games[i].Name) < strings.ToLower(games[j].Name) })
 	return games, warnings, nil

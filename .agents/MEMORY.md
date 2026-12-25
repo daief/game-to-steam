@@ -14,6 +14,7 @@
 - 受管理游戏删除后保留 AppID 和累计 Playtime，重导入取最大累计值，不恢复 Playtime2wks。备份包含事务涉及的 Steam 文件。
 - 客户端与桥接共用 `%AppData%\GameToSteam`，不自动迁移旧目录。网络支持直连、系统代理、自定义代理，系统代理使用 WinHTTP。
 - Epic 客户端新版将清单迁至 `%LOCALAPPDATA%\com.epicgames.eglv2\import-scan\v1-items`，启动器位于 `%LOCALAPPDATA%\Epic Games\Launcher`，旧注册表项和 ProgramData 清单目录已移除；`.item` 清单字段仍兼容。清单目录探测优先新客户端并回退旧路径，状态和旧快捷方式里的旧默认清单路径在启动时重定向到新目录。
+- 新版客户端新装游戏不再生成 `.item`，安装状态写在 `com.epicgames.eglv2\installations.jsonl`（按 installationId 追加，末条有效），显示名在 `cache\prod\account\*\library-cache.json`，安装目录 `.egstore\<安装ID>.manifest` 为二进制新格式。扫描合并 `.item` 与 installations 记录，重复 ID 以旧 `.item` 为准；新客户端游戏默认 RequiresAuth 走 Epic URL 启动，缺少缓存名时回退到可执行文件名。
 
 ## 桥接与发布
 
