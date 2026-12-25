@@ -13,6 +13,7 @@
 - 新 AppID 使用 CRC32(Exe+AppName) 并设置最高位，已有 ID 保持不变。Steam 账号识别支持缺少 MostRecent 时按唯一最新 timestamp 选择，歧义时拒绝写入。
 - 受管理游戏删除后保留 AppID 和累计 Playtime，重导入取最大累计值，不恢复 Playtime2wks。备份包含事务涉及的 Steam 文件。
 - 客户端与桥接共用 `%AppData%\GameToSteam`，不自动迁移旧目录。网络支持直连、系统代理、自定义代理，系统代理使用 WinHTTP。
+- Epic 客户端新版将清单迁至 `%LOCALAPPDATA%\com.epicgames.eglv2\import-scan\v1-items`，启动器位于 `%LOCALAPPDATA%\Epic Games\Launcher`，旧注册表项和 ProgramData 清单目录已移除；`.item` 清单字段仍兼容。清单目录探测优先新客户端并回退旧路径，状态和旧快捷方式里的旧默认清单路径在启动时重定向到新目录。
 
 ## 桥接与发布
 

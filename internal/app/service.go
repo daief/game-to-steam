@@ -56,10 +56,8 @@ func New(dir string) (*Service, error) {
 	}
 	if s.Settings.EpicManifestPath == "" {
 		s.Settings.EpicManifestPath = system.EpicManifestPath()
-		if s.Settings.EpicManifestPath == "" {
-			s.Settings.EpicManifestPath = epic.DefaultManifestPath()
-		}
 	}
+	s.Settings.EpicManifestPath = epic.ResolveManifestPath(s.Settings.EpicManifestPath)
 	s.Settings = normalizeSettings(s.Settings)
 	executable, err := os.Executable()
 	if err != nil {

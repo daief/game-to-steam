@@ -110,7 +110,7 @@ func run() error {
 	if !*list && *id == "" {
 		return fmt.Errorf("请先运行 --list，再指定 --game 游戏标识")
 	}
-	games, warnings, err := epic.Scan(system.NormalizePath(*dir))
+	games, warnings, err := epic.Scan(epic.ResolveManifestPath(system.NormalizePath(*dir)))
 	if err != nil {
 		return err
 	}

@@ -34,12 +34,44 @@ func requiresOwnershipToken(raw json.RawMessage) bool {
 	return json.Unmarshal(raw, &value) == nil && strings.EqualFold(strings.TrimSpace(value), "true")
 }
 
-func DefaultManifestPath() string {
+func LegacyManifestPath() string {
 	base := os.Getenv("ProgramData")
 	if base == "" {
 		base = `C:\ProgramData`
 	}
 	return filepath.Join(base, "Epic", "EpicGamesLauncher", "Data", "Manifests")
+}
+
+// DefaultManifestPath detects the per-user Epic client and falls back to legacy ProgramData.
+func DefaultManifestPath() string {
+	legacy := LegacyManifestPath()
+	local := os.Getenv("LOCALAPPDATA")
+	if local == "" {
+		return legacy
+	}
+	data := filepath.Join(local, "com.epicgames.eglv2")
+	if info, err := os.Stat(data); err == nil && info.IsDir() {
+		return filepath.Join(data, "import-scan", "v1-items")
+	}
+	exe := filepath.Join(local, "Epic Games", "Launcher", "EpicGamesLauncher.exe")
+	if info, err := os.Stat(exe); err == nil && !info.IsDir() {
+		return filepath.Join(data, "import-scan", "v1-items")
+	}
+	return legacy
+}
+
+// ResolveManifestPath redirects a missing legacy default to the migrated client location.
+func ResolveManifestPath(dir string) string {
+	if dir == "" {
+		return DefaultManifestPath()
+	}
+	if info, err := os.Stat(dir); err == nil && info.IsDir() {
+		return dir
+	}
+	if strings.EqualFold(filepath.Clean(dir), filepath.Clean(LegacyManifestPath())) {
+		return DefaultManifestPath()
+	}
+	return dir
 }
 
 func Scan(dir string) ([]model.Game, []string, error) {

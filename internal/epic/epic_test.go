@@ -69,6 +69,31 @@ func TestLaunchModesAndUnicodePaths(t *testing.T) {
 	}
 }
 
+func TestManifestPathDetectionAndLegacyRedirect(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("ProgramData", filepath.Join(root, "ProgramData"))
+	t.Setenv("LOCALAPPDATA", filepath.Join(root, "Local"))
+	legacy := LegacyManifestPath()
+	if DefaultManifestPath() != legacy {
+		t.Fatalf("expected legacy default, got %s", DefaultManifestPath())
+	}
+	newDir := filepath.Join(root, "Local", "com.epicgames.eglv2", "import-scan", "v1-items")
+	if err := os.MkdirAll(newDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if DefaultManifestPath() != newDir || ResolveManifestPath(legacy) != newDir {
+		t.Fatalf("new client not detected: default=%s resolved=%s", DefaultManifestPath(), ResolveManifestPath(legacy))
+	}
+	custom := filepath.Join(root, "custom")
+	if err := os.MkdirAll(custom, 0700); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(root, "missing")
+	if ResolveManifestPath(custom) != custom || ResolveManifestPath(missing) != missing {
+		t.Fatal("existing or custom manifest path was rewritten")
+	}
+}
+
 func TestScanAuthenticationRequirements(t *testing.T) {
 	for _, tc := range []struct {
 		name, fields string

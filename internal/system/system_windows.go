@@ -41,7 +41,10 @@ func SteamPath() string {
 func EpicManifestPath() string {
 	p := regString(registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher`, "AppDataPath")
 	if p != "" {
-		return filepath.Join(p, "Manifests")
+		dir := filepath.Join(p, "Manifests")
+		if info, e := os.Stat(dir); e == nil && info.IsDir() {
+			return dir
+		}
 	}
 	return ""
 }
@@ -56,6 +59,12 @@ func EpicLauncherPath() string {
 		candidate := launcherFromCommand(regString(root, key, ""))
 		if info, e := os.Stat(candidate); candidate != "" && e == nil && !info.IsDir() {
 			return candidate
+		}
+	}
+	if local := os.Getenv("LOCALAPPDATA"); local != "" {
+		exe := filepath.Join(local, "Epic Games", "Launcher", "EpicGamesLauncher.exe")
+		if info, e := os.Stat(exe); e == nil && !info.IsDir() {
+			return exe
 		}
 	}
 	p := regString(registry.LOCAL_MACHINE, `SOFTWARE\WOW6432Node\Epic Games\EpicGamesLauncher`, "InstallLocation")

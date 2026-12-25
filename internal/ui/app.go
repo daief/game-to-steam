@@ -21,7 +21,7 @@ import (
 )
 
 // Version falls back for plain go builds; MyGo packages supply their version.
-var Version = "0.2.8"
+var Version = "0.2.9"
 
 type app struct {
 	updates                                 updatePreferences
